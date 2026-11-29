@@ -94,14 +94,14 @@ header.top{position:sticky;top:0;z-index:30;background:var(--voile);
 .pf-new input{flex:1;min-width:0}
 /* Émoji d'une ligne : il prend la place du pictogramme, sur le même fond. */
 .op-ic.emo{font-size:17px;line-height:1}
-.emos{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px;margin-top:2px}
-.emos button{height:38px;border-radius:9px;border:1px solid var(--trait);font-size:19px;line-height:1;
-  display:grid;place-items:center;background:var(--carte)}
-.emos button.on{border-color:var(--acc);background:var(--accF);box-shadow:0 0 0 1px var(--acc) inset}
-.emos .aucun{font-size:11.5px;color:var(--gris)}
-.emo-libre{display:flex;align-items:center;gap:8px;margin-top:8px}
-.emo-libre input[type=text]{width:76px;flex:0 0 76px;text-align:center;font-size:18px}
-.emo-libre .aide{margin:0}
+.emos{display:flex;gap:8px;margin-top:2px}
+.emos .aucun,.emos input[type=text]{flex:0 0 64px;width:64px;height:42px;padding:0;border-radius:10px;
+  border:1px solid var(--trait);background:var(--carte);text-align:center;line-height:1}
+.emos .aucun{font-size:13px;color:var(--gris)}
+.emos input[type=text]{font-size:21px;caret-color:transparent;cursor:pointer}
+.emos input[type=text]::placeholder{opacity:.35}
+.emos .on{border-color:var(--acc);background:var(--accF);box-shadow:0 0 0 1px var(--acc) inset}
+.emos .aucun.on{color:var(--acc)}
 #esp-slot{display:inline-flex;align-items:center;gap:7px}
 .iconbtn{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;
   border:1px solid var(--trait);color:var(--texte);background:var(--carte)}
@@ -387,9 +387,14 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.3";
+const VERSION = "1.8.4";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.4", d:"2026-11-29", t:"Émoji au clavier", l:[
+    "Plus de grille d'émojis proposés : deux cases sur une ligne, « aucun » et une case qui ouvre le clavier. Elle affiche l'émoji retenu, et celui qu'on tape le remplace.",
+    "La reprise de l'émoji d'un libellé déjà utilisé continue : il apparaît directement dans la case.",
+    "Deux légendes disparaissent de la fenêtre de saisie, sous la note et sous la date."
+  ]},
   { v:"1.8.3", d:"2026-11-29", t:"Une fiche plus compacte", l:[
     "Les émojis passent tout en bas de la fenêtre de saisie : le montant, le libellé, la note et la date restent groupés en haut.",
     "La note a désormais la hauteur du champ « C'est quoi ? », et s'agrandit d'elle-même quand le texte dépasse une ligne."
@@ -1328,25 +1333,24 @@ function dessiner(){
    Facultatif, il prend la place du plus ou du moins. Le fond reste celui du
    sens — vert pour un revenu, rouge pour une dépense — : l'émoji dit ce que
    c'est, la couleur continue de dire dans quel sens va l'argent. */
-const EMOJIS = ["🛒","🍔","☕","🍷","⛽","🚗","🚆","🏠","💡","💧","📱","🌐",
-                "🎬","🎮","📚","👕","💊","🐶","🎁","✈️","🏖️","💰","💼","🔧"];
 function icoLigne(d, prev){
   const rev = estRevenu(d);
   if(d.emoji) return '<span class="op-ic emo' + (rev ? " rev" : "") + '" aria-hidden="true">' + esc(d.emoji) + '</span>';
   return '<span class="op-ic' + (rev ? " rev" : "") + '">' + svg(prev ? "horloge" : (rev ? "plus" : "moins"), 15, 2) + '</span>';
 }
-/* Un émoji est souvent fait de plusieurs caractères (✈️, 👨‍👩‍👧) : on garde le
-   premier « graphème », ce que l'œil voit comme un seul signe. */
-function premierSigne(s){
+/* Un émoji est souvent fait de plusieurs caractères (✈️, 💅🏽, 👨‍👩‍👧) : on garde
+   le dernier « graphème », ce que l'œil voit comme un seul signe. */
+function dernierSigne(s){
   s = String(s || "").trim();
   if(!s) return "";
   try{
     if(window.Intl && Intl.Segmenter){
-      const it = new Intl.Segmenter("fr", { granularity:"grapheme" }).segment(s)[Symbol.iterator]().next();
-      return it.value ? it.value.segment : "";
+      const l = [...new Intl.Segmenter("fr", { granularity:"grapheme" }).segment(s)];
+      return l.length ? l[l.length-1].segment : "";
     }
   }catch(e){}
-  return Array.from(s)[0] || "";
+  const a = Array.from(s);
+  return a[a.length-1] || "";
 }
 /* Le dernier émoji donné à un libellé, dans ce portefeuille : une nouvelle
    ligne « Courses » reprend 🛒 sans qu'on le choisisse à nouveau. */
@@ -1801,21 +1805,17 @@ function champMontant(val){
     '<div class="mt-in"><input type="text" id="m-montant" inputmode="decimal" autocomplete="off" ' +
       'placeholder="0,00" value="' + esc(val || "") + '"><span class="mt-eur">€</span></div></div>';
 }
-/* La grille couvre l'essentiel d'une touche ; le petit champ accepte tout le
-   reste depuis le clavier du téléphone. Un émoji tapé qui n'est pas dans la
-   grille s'y ajoute en tête, sélectionné, pour qu'on voie ce qui est retenu. */
+/* Deux cases de même taille sur une ligne : « aucun », et une case qui ouvre
+   le clavier et affiche l'émoji retenu — tapé, ou repris du libellé. Celle
+   qui correspond au choix en cours s'allume. */
 function champEmoji(m){
   const e = m.emoji || "";
-  const grille = EMOJIS.indexOf(e) === -1 && e ? [e].concat(EMOJIS) : EMOJIS;
-  return '<div class="champ"><label>Émoji <span style="color:var(--gris2)">facultatif</span></label>' +
+  return '<div class="champ"><label for="m-emo">Émoji <span style="color:var(--gris2)">facultatif</span></label>' +
     '<div class="emos">' +
       '<button class="aucun' + (!e ? " on" : "") + '" data-act="emo" data-id="" aria-label="Aucun émoji">aucun</button>' +
-      grille.map(x => '<button class="' + (x === e ? "on" : "") + '" data-act="emo" data-id="' + esc(x) + '">' + esc(x) + '</button>').join("") +
-    '</div>' +
-    '<div class="emo-libre"><input type="text" id="m-emo" autocomplete="off" enterkeyhint="done" ' +
-      'aria-label="Autre émoji" placeholder="🙂" value="">' +
-      '<div class="aide">Un autre, depuis le clavier.' +
-        (m.emoAuto ? ' Repris de la dernière « ' + esc(m.libelle || "") + ' ».' : "") + '</div></div></div>';
+      '<input type="text" id="m-emo" class="' + (e ? "on" : "") + '" autocomplete="off" autocorrect="off" ' +
+        'enterkeyhint="done" aria-label="Choisir un émoji au clavier" placeholder="🙂" value="' + esc(e) + '">' +
+    '</div></div>';
 }
 /* Les raccourcis de date : celui qui correspond à la date du champ s'allume,
    qu'on l'ait touché ou qu'on ait tapé la même date à la main. Une date hors
@@ -1893,14 +1893,13 @@ function vueModal(m){
         '" value="' + esc(m.libelle||"") + '"></div>' +
       '<div class="champ"><label for="m-note">Note <span style="color:var(--gris2)">facultative</span></label>' +
       '<textarea id="m-note" rows="1" autocomplete="off" placeholder="Le détail qu\'on oublie en trois mois">' + esc(m.note||"") + '</textarea>' +
-      '<div class="aide">La recherche fouille les notes autant que les libellés.</div></div>' +
+      '</div>' +
       '<div class="champ"><label for="m-date">Date</label>' +
       '<input type="date" id="m-date" value="' + esc(m.date || todayISO()) + '">' +
       '<div class="raccourcis">' +
         RACCOURCIS.map(([n,l]) => '<button class="' + ((m.date || todayISO()) === dansJours(n) ? "on" : "") + '" ' +
           'data-act="date-rapide" data-id="' + n + '">' + l + '</button>').join("") +
       '</div>' +
-      (pc ? "" : '<div class="aide">Une entrée datée plus tard reste comptée dans le total, signalée « à venir ».</div>') +
       '</div>' +
       (pc ? champRecClos(m) :
       '<div class="champ"><label>Récurrence</label><div class="seg serre" style="width:100%">' +
@@ -2531,9 +2530,10 @@ document.addEventListener("input", ev => {
   if(t && t.id === "m-date"){ majRaccourcis(); return; }
   if(t && t.id === "m-note"){ ajusterNote(); return; }
   // Un émoji tapé au clavier remplace le choix de la grille.
+  // La case affiche l'émoji en cours : celui qu'on tape s'ajoute à côté, on
+  // garde donc le dernier signe. La vider revient à « aucun ».
   if(t && t.id === "m-emo" && m){
-    const e = premierSigne(t.value);
-    if(!e) return;
+    const e = dernierSigne(t.value);
     capturerModal();
     m.emoji = e; m.emoManuel = true; m.emoAuto = false;
     render();
@@ -2554,6 +2554,12 @@ document.addEventListener("input", ev => {
   state.q = ev.target.value;
   state.limite = 30;
   render();
+});
+
+/* Toucher la case émoji sélectionne son contenu : l'émoji tapé remplace
+   l'ancien au lieu de s'y ajouter. */
+document.addEventListener("focusin", ev => {
+  if(ev.target && ev.target.id === "m-emo"){ try{ ev.target.select(); }catch(e){} }
 });
 
 /* Le sélecteur de date de Safari sur iPhone ne prévient parfois qu'à la

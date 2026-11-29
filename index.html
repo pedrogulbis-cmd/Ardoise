@@ -281,6 +281,9 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:transparent}
 textarea{resize:vertical;min-height:44px;line-height:1.45;font-family:inherit}
+/* La note a la hauteur d'un champ d'une ligne, comme « C'est quoi ? » ; elle
+   s'agrandit d'elle-même quand le texte passe à la ligne. */
+#m-note{min-height:0;overflow-y:hidden}
 .mt-in{display:flex;align-items:center;gap:9px}
 .mt-in input{font-size:26px;font-weight:600;letter-spacing:-.03em;padding:12px;
   font-variant-numeric:tabular-nums;text-align:right}
@@ -384,9 +387,13 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.2";
+const VERSION = "1.8.3";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.3", d:"2026-11-29", t:"Une fiche plus compacte", l:[
+    "Les émojis passent tout en bas de la fenêtre de saisie : le montant, le libellé, la note et la date restent groupés en haut.",
+    "La note a désormais la hauteur du champ « C'est quoi ? », et s'agrandit d'elle-même quand le texte dépasse une ligne."
+  ]},
   { v:"1.8.2", d:"2026-11-29", t:"Une fenêtre qui ne saute plus", l:[
     "Correction : choisir un émoji, le sens, une récurrence ou un interrupteur rejouait l'ouverture de la fenêtre et la ramenait tout en haut. Elle se met maintenant à jour sur place, sans bouger."
   ]},
@@ -1222,6 +1229,15 @@ function render(){
    ou une récurrence ne doit ni rejouer l'animation d'ouverture ni ramener la
    fenêtre en haut, comme si elle venait de s'ouvrir. Seule une nouvelle
    fenêtre (un nouvel objet state.modal) est reconstruite entièrement. */
+/* La note part de la hauteur exacte du champ libellé, et grandit avec son
+   texte : une ligne au repos, toutes les lignes visibles quand on écrit long. */
+function ajusterNote(){
+  const n = document.getElementById("m-note"), l = document.getElementById("m-lib");
+  if(!n) return;
+  const base = l ? l.offsetHeight : 0;
+  n.style.height = (base || 44) + "px";
+  if(n.scrollHeight > n.clientHeight) n.style.height = (n.scrollHeight + (n.offsetHeight - n.clientHeight)) + "px";
+}
 function dessinerModal(){
   const mc = $("#modal");
   if(!state.modal){ mc.innerHTML = ""; mc._modal = null; return; }
@@ -1283,6 +1299,7 @@ function dessiner(){
   if(state.periode && !DB.periodes[state.periode]) state.periode = null;
   $("#sheet").innerHTML = state.periode ? vuePeriode(DB.periodes[state.periode]) : "";
   dessinerModal();
+  ajusterNote();
 
   // Le curseur est rendu une fois tout redessiné, fenêtres comprises : un
   // champ de modale redessiné pendant la frappe (la reprise d'un émoji) doit
@@ -1874,9 +1891,8 @@ function vueModal(m){
       '<input type="text" id="m-lib" autocomplete="off" placeholder="' +
         (fam ? "Loyer, électricité, eau…" : rev ? "Salaire, remboursement…" : "Courses, essence, resto…") +
         '" value="' + esc(m.libelle||"") + '"></div>' +
-      champEmoji(m) +
       '<div class="champ"><label for="m-note">Note <span style="color:var(--gris2)">facultative</span></label>' +
-      '<textarea id="m-note" rows="2" autocomplete="off" placeholder="Le détail qu\'on oublie en trois mois">' + esc(m.note||"") + '</textarea>' +
+      '<textarea id="m-note" rows="1" autocomplete="off" placeholder="Le détail qu\'on oublie en trois mois">' + esc(m.note||"") + '</textarea>' +
       '<div class="aide">La recherche fouille les notes autant que les libellés.</div></div>' +
       '<div class="champ"><label for="m-date">Date</label>' +
       '<input type="date" id="m-date" value="' + esc(m.date || todayISO()) + '">' +
@@ -1900,6 +1916,9 @@ function vueModal(m){
         'et réapparaît sur l\'accueil au début de son mois d\'échéance.</div>' : "") +
       (rec === "mensuel" || rec === "fois" ? '<div class="aide">La suivante est créée au moment où tu clôtures le mois.</div>' : "") +
       '</div>') +
+      // L'émoji ferme la fiche : facultatif et volumineux, il ne doit pas
+      // repousser les champs qu'on remplit à chaque fois.
+      champEmoji(m) +
       (m.id ? '<div class="btns" style="margin:16px 0 0">' +
         '<button class="btn" style="flex:1" data-act="dupliquer-depense" data-id="' + m.id + '">Dupliquer</button>' +
         '<button class="btn dang" style="flex:1" data-act="supprimer-depense" data-id="' + m.id + '">Supprimer</button></div>' : "") +
@@ -2510,6 +2529,7 @@ document.addEventListener("input", ev => {
   const t = ev.target;
   const m = state.modal;
   if(t && t.id === "m-date"){ majRaccourcis(); return; }
+  if(t && t.id === "m-note"){ ajusterNote(); return; }
   // Un émoji tapé au clavier remplace le choix de la grille.
   if(t && t.id === "m-emo" && m){
     const e = premierSigne(t.value);

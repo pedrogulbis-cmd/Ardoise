@@ -299,6 +299,20 @@ textarea{resize:vertical;min-height:44px;line-height:1.45;font-family:inherit}
 .raccourcis{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .raccourcis button{font-size:12.5px;padding:6px 10px;border-radius:8px;border:1px solid var(--trait);
   color:var(--gris);background:var(--carte);font-family:"IBM Plex Mono",monospace}
+/* Diagnostic des récurrences : une carte par anomalie. */
+.diag{border:1px solid var(--trait);border-radius:12px;padding:12px;margin:10px 0}
+.diag-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14.5px}
+.diag-h .badge{margin:0}
+.diag-pf{margin-left:auto;font-size:12px;color:var(--gris)}
+.diag-t{font-size:13px;color:var(--gris);margin-top:6px;line-height:1.45}
+.diag-av{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;
+  font-family:"IBM Plex Mono",monospace}
+.diag-av span:first-child{color:var(--gris);text-decoration:line-through}
+.diag-av span:last-child{color:var(--texte)}
+.diag-av svg{color:var(--gris2)}
+.diag-b{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.diag-b .btn{padding:7px 12px;font-size:13px}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:var(--surAcc)}
 .derniere{font-size:12.5px;color:var(--texte);margin-top:6px;font-weight:500}
 .raccourcis button.on{background:var(--acc);border-color:var(--acc);color:var(--surAcc)}
 .aide{font-size:12px;color:var(--gris2);margin-top:6px}
@@ -396,9 +410,15 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.7";
+const VERSION = "1.8.8";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.8", d:"2026-11-29", t:"Vérifier les récurrences", l:[
+    "Réglages, Maintenance : « Vérifier les récurrences » analyse les données laissées par les versions précédentes et annonce d'avance combien d'anomalies l'attendent.",
+    "Quatre cas sont repérés : un jour rogné resté bloqué (le 31 devenu 28 pour toujours), une même récurrence en double dans un mois, un rang impossible sur une série, une annuelle qui reviendrait en double.",
+    "Chaque anomalie montre l'avant et l'après, et se corrige ou s'ignore séparément ; « Tout corriger » les prend toutes. Une correction se défait depuis le bandeau, et une anomalie ignorée ne revient plus, sauf si on la réaffiche.",
+    "Un jour changé volontairement n'est jamais signalé : seule une dérive passée par la fin d'un mois trop court l'est."
+  ]},
   { v:"1.8.7", d:"2026-11-29", t:"Récurrences justes", l:[
     "Dupliquer une ligne récurrente duplique aussi sa récurrence : même mode, même nombre d'échéances. La copie est une nouvelle série, datée du jour et repartant de sa première échéance.",
     "Correction du décompte : une échéance datée plus tard n'est plus comptée comme réglée. Une série de trois qui commence le mois prochain affiche bien trois échéances restantes, et « 0/3 ».",
@@ -1217,6 +1237,112 @@ function recProchaine(d){
   if(!echeanceTombee(d)) return d.date;
   return plusMois(d.date, pas, ancrage(d));
 }
+/* ============================================================
+   DIAGNOSTIC DES RÉCURRENCES
+   Les versions antérieures ont pu laisser des traces dans les données : un
+   jour rogné qui ne revenait plus (le 31 devenu 28 pour toujours), une même
+   récurrence en double, un rang impossible, une annuelle prête à renaître
+   alors que sa suite existe. L'analyse ne touche à rien : elle propose, ligne
+   par ligne, et chaque correction se défait depuis le bandeau.
+
+   Elle ne signale que ce que les données prouvent. Un jour qui a changé sans
+   être passé par la fin d'un mois court est une modification voulue, pas une
+   dérive : il n'est pas signalé.
+   ============================================================ */
+const dernierJourDuMois = iso => { const d = new Date(iso + "T12:00:00"); return new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(); };
+const cleRec = d => [ardoiseDe(d), norm(libelleDe(d)), estRevenu(d) ? "r" : "d", d.rec ? d.rec.mode : ""].join("|");
+/* Les têtes de chaîne : l'échéance en cours d'une récurrence, ou l'annuelle
+   endormie dans l'historique. C'est elle qui engendrera la suivante. */
+const teteDeChaine = d => d.rec && (!d.periode || recDormante(d));
+
+function diagnostiquer(){
+  const ign = new Set(DB.settings.diagIgnores || []);
+  const tous = toutesDepenses();
+  const out = [];
+  const ajouter = a => { if(!ign.has(a.cle)) out.push(a); };
+
+  // 1. Jour rogné : on remonte la chaîne par les mois clôturés.
+  tous.filter(d => teteDeChaine(d) && !d.rec.jour && d.rec.mode !== "aucune").forEach(d => {
+    const k = cleRec(d);
+    const chaine = tous.filter(x => x !== d && x.rec && x.periode && cleRec(x) === k && x.date < d.date)
+                       .sort((a,b) => a.date < b.date ? -1 : 1).concat([d]);
+    if(chaine.length < 2) return;
+    const j = jourDe(d.date);
+    let i = chaine.length - 2;
+    while(i >= 0 && jourDe(chaine[i].date) === j) i--;
+    if(i < 0) return;
+    const J = jourDe(chaine[i].date), rogne = chaine[i+1];
+    // Signature d'une dérive : un jour plus grand, puis une échéance tombée
+    // pile sur la fin d'un mois trop court pour lui, et le jour figé depuis.
+    if(J <= j || jourDe(rogne.date) !== dernierJourDuMois(rogne.date) || J <= dernierJourDuMois(rogne.date)) return;
+    const cible = plusMois(d.date, 0, J);
+    ajouter({ type:"derive", cle:"derive:" + d.id, ids:[d.id], titre:libelleDe(d), ardoise:ardoiseDe(d),
+      texte: "Récurrence du " + J + " restée bloquée au " + j + " depuis le " + frDate(rogne.date, true) + ".",
+      avant: frDate(d.date, true),
+      apres: cible === d.date ? frDate(d.date, true) + ", puis le " + J + " les mois suivants" : frDate(cible, true),
+      J, cible });
+  });
+
+  // 2. Même récurrence deux fois en cours dans le même mois.
+  const groupes = new Map();
+  tous.filter(d => !d.periode && d.rec).forEach(d => {
+    const k = cleRec(d) + "|" + d.montant + "|" + cleMois(d.date);
+    groupes.set(k, (groupes.get(k) || []).concat([d]));
+  });
+  groupes.forEach(l => {
+    if(l.length < 2) return;
+    l.sort((a,b) => (a.cree||0) - (b.cree||0));
+    const ids = l.map(d => d.id).sort();
+    ajouter({ type:"doublon", cle:"doublon:" + ids.join(","), ids:l.slice(1).map(d => d.id), garde:l[0].id,
+      titre:libelleDe(l[0]), ardoise:ardoiseDe(l[0]),
+      texte: l.length + " fois la même récurrence en " + libelleMois(cleMois(l[0].date)) + ", pour " + fmt(l[0].montant) + " chacune.",
+      avant: l.length + " lignes", apres: "1 ligne — la plus ancienne est gardée" });
+  });
+
+  // 3. Rang impossible sur une série en plusieurs fois.
+  tous.filter(d => d.rec && d.rec.mode === "fois").forEach(d => {
+    const t = d.rec.total, n = d.rec.index;
+    const tOk = Number.isInteger(t) && t >= 2 && t <= 60;
+    const nOk = Number.isInteger(n) && n >= 1 && n <= (tOk ? t : 60);
+    if(tOk && nOk) return;
+    const t2 = Math.max(2, Math.min(60, parseInt(t,10) || 2));
+    const n2 = Math.max(1, Math.min(t2, parseInt(n,10) || 1));
+    ajouter({ type:"rang", cle:"rang:" + d.id, ids:[d.id], titre:libelleDe(d), ardoise:ardoiseDe(d),
+      texte: "Rang impossible pour une série en plusieurs fois.",
+      avant: (n == null ? "?" : n) + "/" + (t == null ? "?" : t), apres: n2 + "/" + t2, t2, n2 });
+  });
+
+  // 4. Annuelle endormie dont la suite existe déjà : elle renaîtrait en double.
+  tous.filter(recDormante).forEach(h => {
+    const suite = tous.find(x => x !== h && !x.periode && x.rec && x.rec.mode === "annuel" &&
+                                 cleRec(x) === cleRec(h) && x.date > h.date);
+    if(!suite) return;
+    ajouter({ type:"annuelle", cle:"annuelle:" + h.id, ids:[h.id], titre:libelleDe(h), ardoise:ardoiseDe(h),
+      texte: "Annuelle du " + frDate(h.date, true) + " prête à revenir, alors que l'échéance du " +
+             frDate(suite.date, true) + " est déjà sur l'accueil.",
+      avant: "reviendrait en double", apres: "ne revient plus — l'échéance en cours prend le relais" });
+  });
+  return out;
+}
+/* Applique une correction. Renvoie les entrées telles qu'elles étaient, pour
+   que le bandeau puisse tout remettre. */
+function corriger(a){
+  const avant = a.ids.map(id => DB.depenses[id]).filter(Boolean).map(d => JSON.parse(JSON.stringify(d)));
+  if(a.type === "derive"){
+    const d = DB.depenses[a.ids[0]];
+    if(d){ d.date = a.cible; d.rec = { ...d.rec, jour:a.J }; sauverDepense(d); if(d.periode) bornerPeriode(d.periode); }
+  }else if(a.type === "doublon"){
+    a.ids.forEach(id => supprimerDepenseDB(id));
+  }else if(a.type === "rang"){
+    const d = DB.depenses[a.ids[0]];
+    if(d){ d.rec = { ...d.rec, total:a.t2, index:a.n2 }; sauverDepense(d); }
+  }else if(a.type === "annuelle"){
+    const d = DB.depenses[a.ids[0]];
+    if(d){ d.rec = { ...d.rec, suite:true }; sauverDepense(d); }
+  }
+  return avant;
+}
+
 /* Un titre de mois déjà pris : la clôture doit prévenir avant de créer un
    doublon qu'on ne saura plus distinguer dans l'historique. */
 function titreDouble(t){
@@ -2090,6 +2216,35 @@ function vueModal(m){
           '<div class="aide">Il accepte dépenses et revenus, et devient le portefeuille affiché.</div></div>' +
           boiteBoutons("Créer", "pf-creer"));
   }
+  else if(m.type === "diagnostic"){
+    const l = diagnostiquer();
+    const nIgn = (DB.settings.diagIgnores || []).length;
+    const plusieurs = portefeuilles().length > 1;
+    const NOMS = { derive:"Jour rogné", doublon:"Doublon", rang:"Rang impossible", annuelle:"Annuelle en double" };
+    c = '<h3>Vérifier les récurrences</h3>' +
+      '<div class="sous">' + (l.length
+        ? l.length + (l.length > 1 ? " anomalies trouvées" : " anomalie trouvée") +
+          ", tous portefeuilles confondus. Choisis pour chacune ; une correction se défait depuis le bandeau qui suit."
+        : "Aucune anomalie dans les récurrences" + (nIgn ? ", en dehors de celles que tu as ignorées." : ". Tout est en ordre.")) + '</div>' +
+      l.map(a =>
+        '<div class="diag">' +
+          '<div class="diag-h"><span class="badge">' + NOMS[a.type] + '</span>' +
+            '<b>' + esc(a.titre) + '</b>' +
+            (plusieurs ? '<span class="diag-pf">' + esc(nomPortefeuille(a.ardoise)) + '</span>' : "") + '</div>' +
+          '<div class="diag-t">' + esc(a.texte) + '</div>' +
+          '<div class="diag-av"><span>' + esc(a.avant) + '</span>' + svg("chev", 13, 2) + '<span>' + esc(a.apres) + '</span></div>' +
+          '<div class="diag-b">' +
+            '<button class="btn" data-act="diag-ignorer" data-id="' + esc(a.cle) + '">Ignorer</button>' +
+            '<button class="btn acc" data-act="diag-corriger" data-id="' + esc(a.cle) + '">Corriger</button></div>' +
+        '</div>').join("") +
+      (nIgn ? '<button class="plus-r" data-act="diag-reafficher">Réafficher ' +
+        (nIgn > 1 ? "les " + nIgn + " anomalies ignorées" : "l'anomalie ignorée") + '</button>' : "") +
+      // « Fermer » est le bouton principal : la touche Entrée ne doit jamais
+      // corriger quoi que ce soit d'elle-même.
+      '<div class="btns pied">' +
+      (l.length > 1 ? '<button class="btn" style="flex:0 0 auto" data-act="diag-tout">Tout corriger</button>' : "") +
+      '<button class="btn pri" style="flex:1" data-act="fermer-modal">Fermer</button></div>';
+  }
   else if(m.type === "pf-renommer"){
     c = '<h3>Renommer le portefeuille</h3>' +
       '<div class="champ"><label for="m-titre">Nom</label>' +
@@ -2262,6 +2417,16 @@ function vueReglages(){
       '<div class="d" style="font-size:12px;color:var(--gris)">L\'icône prend la couleur choisie. Un raccourci déjà posé sur l\'écran d\'accueil garde son ancienne image : retire-le et rajoute-le pour la rafraîchir.</div>' +
     '</div></div></div>';
 
+  // L'analyse est rapide : on l'annonce d'avance, pour qu'une anomalie se
+  // voie sans avoir à ouvrir la fenêtre.
+  const nDiag = diagnostiquer().length;
+  h += '<div class="bloc"><div class="bloc-h">Maintenance</div><div class="bloc-b">' +
+    '<div class="lig"><div class="l">Vérifier les récurrences<div class="d' + (nDiag ? " c-att" : "") + '">' +
+      (nDiag ? nDiag + (nDiag > 1 ? " anomalies à examiner" : " anomalie à examiner") +
+               " — jour rogné, doublon, rang impossible ou annuelle en double."
+             : "Aucune anomalie : jours, doublons, rangs et annuelles sont en ordre.") +
+    '</div></div><button class="btn" data-act="diagnostic">Analyser</button></div></div></div>';
+
   const q = state.quota;
   h += '<div class="bloc"><div class="bloc-h">Données</div><div class="bloc-b">' +
     '<div class="lig"><div class="l">Sauvegarde<div class="d">Tous les portefeuilles, ou un seul.</div></div>' +
@@ -2386,6 +2551,26 @@ document.addEventListener("click", async ev => {
     allerPortefeuille(p.id);
     toast("Portefeuille « " + p.nom + " » créé");
     return;
+  }
+  /* ---- diagnostic des récurrences ---- */
+  if(act === "diagnostic"){ ouvrirModal({ type:"diagnostic" }); return; }
+  if(act === "diag-corriger" || act === "diag-tout"){
+    const l = diagnostiquer();
+    const choix = act === "diag-tout" ? l : l.filter(a => a.cle === id);
+    if(!choix.length) return;
+    const avant = [];
+    choix.forEach(a => { avant.push(...corriger(a)); });
+    corbeille = { depenses:avant, periodes:[] };
+    render();
+    toast(choix.length > 1 ? choix.length + " anomalies corrigées" : "Anomalie corrigée", "annuler-suppr");
+    return;
+  }
+  if(act === "diag-ignorer"){
+    DB.settings.diagIgnores = (DB.settings.diagIgnores || []).concat([id]);
+    sauver(true); render(); return;
+  }
+  if(act === "diag-reafficher"){
+    DB.settings.diagIgnores = []; sauver(true); render(); return;
   }
   if(act === "pf-ordre"){
     capturerModal();

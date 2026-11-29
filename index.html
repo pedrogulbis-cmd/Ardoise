@@ -90,16 +90,24 @@ header.top{position:sticky;top:0;z-index:30;background:var(--voile);
 .pfl .pf-d{display:block;font-size:12px;color:var(--gris);margin-top:1px}
 .pfl .iconbtn{width:34px;height:34px;flex:0 0 34px;border-color:transparent;color:var(--gris)}
 .pfl .iconbtn.dang{color:var(--dang)}
+.pfl .iconbtn:disabled{opacity:.25;cursor:default}
+.pf-tete{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.pf-tete h3{flex:1;margin:0}
+.pf-tete .btn{padding:6px 11px;font-size:13px}
 .pf-new{display:flex;gap:8px;margin-top:6px}
 .pf-new input{flex:1;min-width:0}
 /* Émoji d'une ligne : il prend la place du pictogramme, sur le même fond. */
 .op-ic.emo{font-size:17px;line-height:1}
 .emos{display:flex;gap:8px;margin-top:2px}
-.emos .aucun,.emos input[type=text]{flex:0 0 64px;width:64px;height:42px;padding:0;border-radius:10px;
-  border:1px solid var(--trait);background:var(--carte);text-align:center;line-height:1}
+.emos .aucun,.emos .emo-k{flex:0 0 64px;width:64px;height:42px;padding:0;margin:0;border-radius:10px;
+  border:1px solid var(--trait);background:var(--carte);text-align:center;line-height:1;
+  box-sizing:border-box;position:relative;display:block;overflow:hidden}
 .emos .aucun{font-size:13px;color:var(--gris)}
-.emos input[type=text]{font-size:21px;caret-color:transparent;cursor:pointer}
-.emos input[type=text]::placeholder{opacity:.35}
+.emos .emo-k input[type=text]{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;
+  border:0;border-radius:0;background:transparent;outline:none;box-shadow:none;
+  font-size:21px;line-height:1;text-align:center;caret-color:transparent;cursor:pointer}
+.emos .emo-k input[type=text]::placeholder{opacity:.35}
+.emos .emo-k:focus-within{outline:2px solid var(--acc);outline-offset:1px}
 .emos .on{border-color:var(--acc);background:var(--accF);box-shadow:0 0 0 1px var(--acc) inset}
 .emos .aucun.on{color:var(--acc)}
 #esp-slot{display:inline-flex;align-items:center;gap:7px}
@@ -387,9 +395,14 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.5";
+const VERSION = "1.8.6";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.6", d:"2026-11-29", t:"Portefeuilles dans l'ordre voulu", l:[
+    "Dans la fenêtre des portefeuilles, « Ordonner » fait paraître deux flèches sur chaque ligne pour la monter ou la descendre. « Terminé » revient à la liste habituelle.",
+    "Le premier de la liste est le portefeuille de référence : les autres teintent le bouton du haut à la couleur d'accent.",
+    "La case de l'émoji a désormais exactement la taille du bouton « aucun »."
+  ]},
   { v:"1.8.5", d:"2026-11-29", t:"Le bouton précédent du téléphone", l:[
     "Le bouton précédent ne ferme plus l'application d'un coup : il ferme d'abord la fenêtre ouverte, puis la fiche du mois, puis revient à l'onglet visité juste avant.",
     "Il ne quitte l'application qu'une fois revenu au premier écran, quand il n'y a plus rien derrière."
@@ -647,6 +660,8 @@ const ICONES = {
   perso:'<circle cx="12" cy="8" r="3.6"/><path d="M5.2 20c0-3.5 3-5.4 6.8-5.4S18.8 16.5 18.8 20"/>',
   famille:'<circle cx="8.6" cy="8.4" r="3"/><circle cx="16.8" cy="9.6" r="2.3"/><path d="M2.6 19.6c0-3.1 2.7-4.8 6-4.8s6 1.7 6 4.8"/><path d="M16.4 14.4c2.8 0 4.9 1.5 4.9 4.3"/>',
   portef:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5V8"/><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20h12a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 5.5"/><circle cx="16.2" cy="14" r="1.1"/>',
+  haut:'<path d="M6 14.5l6-6 6 6"/>',
+  bas:'<path d="M6 9.5l6 6 6-6"/>',
   coche:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   corbeille:'<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7"/>',
   oeil:'<path d="M2.4 12S6 5.8 12 5.8 21.6 12 21.6 12 18 18.2 12 18.2 2.4 12 2.4 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -1866,8 +1881,11 @@ function champEmoji(m){
   return '<div class="champ"><label for="m-emo">Émoji <span style="color:var(--gris2)">facultatif</span></label>' +
     '<div class="emos">' +
       '<button class="aucun' + (!e ? " on" : "") + '" data-act="emo" data-id="" aria-label="Aucun émoji">aucun</button>' +
-      '<input type="text" id="m-emo" class="' + (e ? "on" : "") + '" autocomplete="off" autocorrect="off" ' +
-        'enterkeyhint="done" aria-label="Choisir un émoji au clavier" placeholder="🙂" value="' + esc(e) + '">' +
+      // Le champ vit dans une case taillée par la même règle que « aucun » :
+      // un champ de saisie garde sinon ses propres marges selon le téléphone.
+      '<label class="emo-k' + (e ? " on" : "") + '">' +
+        '<input type="text" id="m-emo" autocomplete="off" autocorrect="off" ' +
+        'enterkeyhint="done" aria-label="Choisir un émoji au clavier" placeholder="🙂" value="' + esc(e) + '"></label>' +
     '</div></div>';
 }
 /* Les raccourcis de date : celui qui correspond à la date du champ s'allume,
@@ -1977,31 +1995,46 @@ function vueModal(m){
       boiteBoutons("Valider", m.id ? "depense-enregistrer" : "depense-creer");
   }
   else if(m.type === "portefeuilles"){
-    const cur = espace(), seul = portefeuilles().length < 2;
-    c = '<h3>Portefeuilles</h3>' +
-      '<div class="sous">Chacun a ses entrées, son budget, ses clôtures et son historique. Rien ne se mélange.</div>' +
-      portefeuilles().map(p => {
+    const cur = espace(), liste = portefeuilles(), seul = liste.length < 2;
+    // En mode « ordonner », chaque ligne perd ses actions habituelles au
+    // profit de deux flèches : on ne choisit pas un portefeuille en voulant
+    // seulement le déplacer.
+    const ordre = !!m.ordre && !seul;
+    c = '<div class="pf-tete"><h3>Portefeuilles</h3>' +
+      (seul || ordre ? "" : '<button class="btn" data-act="pf-ordre">Ordonner</button>') + '</div>' +
+      '<div class="sous">' + (ordre ? "Monte ou descends chaque portefeuille. Cet ordre est celui de la liste et des sauvegardes."
+                                    : "Chacun a ses entrées, son budget, ses clôtures et son historique. Rien ne se mélange.") + '</div>' +
+      liste.map((p, i) => {
         const en = toutesDepenses().filter(d => ardoiseDe(d) === p.id && !d.periode).length;
         const nm = toutesPeriodes().filter(x => ardoiseDe(x) === p.id).length;
         const on = p.id === cur;
-        return '<div class="pfl' + (on ? " on" : "") + '">' +
-          '<button class="pf-ch" data-act="pf-choisir" data-id="' + esc(p.id) + '">' +
+        const corps =
             '<span class="pf-ic">' + svg(on ? "coche" : icoPortefeuille(p.id), 17, on ? 2.2 : 1.8) + '</span>' +
             '<span style="min-width:0"><span class="pf-n">' + esc(p.nom) + '</span>' +
             '<span class="pf-d">' + en + (en > 1 ? " entrées en cours" : " entrée en cours") + ' · ' +
               nm + ' mois clôturé' + (nm > 1 ? "s" : "") +
-              (p.revenus === false ? " · dépenses seules" : "") + '</span></span></button>' +
-          '<button class="iconbtn" data-act="pf-renommer" data-id="' + esc(p.id) + '" aria-label="Renommer ' + esc(p.nom) + '">' +
-            svg("crayon", 16) + '</button>' +
-          (seul ? "" : '<button class="iconbtn dang" data-act="pf-supprimer" data-id="' + esc(p.id) + '" aria-label="Supprimer ' + esc(p.nom) + '">' +
-            svg("corbeille", 16) + '</button>') +
+              (p.revenus === false ? " · dépenses seules" : "") + '</span></span>';
+        return '<div class="pfl' + (on ? " on" : "") + '">' +
+          (ordre
+            ? '<div class="pf-ch">' + corps + '</div>' +
+              '<button class="iconbtn" data-act="pf-monter" data-id="' + esc(p.id) + '"' + (i === 0 ? " disabled" : "") +
+                ' aria-label="Monter ' + esc(p.nom) + '">' + svg("haut", 17, 2) + '</button>' +
+              '<button class="iconbtn" data-act="pf-descendre" data-id="' + esc(p.id) + '"' + (i === liste.length - 1 ? " disabled" : "") +
+                ' aria-label="Descendre ' + esc(p.nom) + '">' + svg("bas", 17, 2) + '</button>'
+            : '<button class="pf-ch" data-act="pf-choisir" data-id="' + esc(p.id) + '">' + corps + '</button>' +
+              '<button class="iconbtn" data-act="pf-renommer" data-id="' + esc(p.id) + '" aria-label="Renommer ' + esc(p.nom) + '">' +
+                svg("crayon", 16) + '</button>' +
+              (seul ? "" : '<button class="iconbtn dang" data-act="pf-supprimer" data-id="' + esc(p.id) + '" aria-label="Supprimer ' + esc(p.nom) + '">' +
+                svg("corbeille", 16) + '</button>')) +
         '</div>';
       }).join("") +
-      '<div class="champ" style="margin-top:16px"><label for="m-pf-nom">Nouveau portefeuille</label>' +
-      '<div class="pf-new"><input type="text" id="m-pf-nom" autocomplete="off" maxlength="30" ' +
-        'placeholder="Vacances, travaux, voiture…" value="' + esc(m.nom || "") + '"></div>' +
-      '<div class="aide">Il accepte dépenses et revenus, et devient le portefeuille affiché.</div></div>' +
-      boiteBoutons("Créer", "pf-creer");
+      (ordre
+        ? '<div class="btns pied"><button class="btn pri wide" data-act="pf-ordre">Terminé</button></div>'
+        : '<div class="champ" style="margin-top:16px"><label for="m-pf-nom">Nouveau portefeuille</label>' +
+          '<div class="pf-new"><input type="text" id="m-pf-nom" autocomplete="off" maxlength="30" ' +
+            'placeholder="Vacances, travaux, voiture…" value="' + esc(m.nom || "") + '"></div>' +
+          '<div class="aide">Il accepte dépenses et revenus, et devient le portefeuille affiché.</div></div>' +
+          boiteBoutons("Créer", "pf-creer"));
   }
   else if(m.type === "pf-renommer"){
     c = '<h3>Renommer le portefeuille</h3>' +
@@ -2295,6 +2328,17 @@ document.addEventListener("click", async ev => {
     allerPortefeuille(p.id);
     toast("Portefeuille « " + p.nom + " » créé");
     return;
+  }
+  if(act === "pf-ordre"){
+    capturerModal();
+    const c = $("#m-pf-nom"); if(c) state.modal.nom = c.value;
+    state.modal.ordre = !state.modal.ordre; render(); return;
+  }
+  if(act === "pf-monter" || act === "pf-descendre"){
+    const l = portefeuilles(), i = l.findIndex(p => p.id === id), j = i + (act === "pf-monter" ? -1 : 1);
+    if(i < 0 || j < 0 || j >= l.length) return;
+    [l[i], l[j]] = [l[j], l[i]];
+    sauver(); render(); return;
   }
   if(act === "pf-renommer"){
     const p = portefeuille(id);

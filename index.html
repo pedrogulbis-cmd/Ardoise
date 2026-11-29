@@ -387,9 +387,13 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.4";
+const VERSION = "1.8.5";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.5", d:"2026-11-29", t:"Le bouton précédent du téléphone", l:[
+    "Le bouton précédent ne ferme plus l'application d'un coup : il ferme d'abord la fenêtre ouverte, puis la fiche du mois, puis revient à l'onglet visité juste avant.",
+    "Il ne quitte l'application qu'une fois revenu au premier écran, quand il n'y a plus rien derrière."
+  ]},
   { v:"1.8.4", d:"2026-11-29", t:"Émoji au clavier", l:[
     "Plus de grille d'émojis proposés : deux cases sur une ligne, « aucun » et une case qui ouvre le clavier. Elle affiche l'émoji retenu, et celui qu'on tape le remplace.",
     "La reprise de l'émoji d'un libellé déjà utilisé continue : il apparaît directement dans la case.",
@@ -1228,7 +1232,56 @@ function render(){
   const neuf = document.querySelector(".sheet");
   if(neuf && posSheet) neuf.scrollTop = posSheet;
   if(window.scrollY !== posPage) window.scrollTo(0, posPage);
+  synchroniserHistorique();
 }
+
+/* ============================================================
+   BOUTON PRÉCÉDENT
+   Chaque pas qu'on fait dans l'application — un onglet, une fiche de mois,
+   une fenêtre — devient une entrée de l'historique du navigateur. Le bouton
+   précédent du téléphone défait donc le dernier pas : il ferme la fenêtre,
+   puis la fiche, puis revient à l'onglet d'avant. Il ne quitte l'application
+   qu'une fois revenu à la toute première entrée.
+
+   Plutôt que d'écrire dans l'historique à chaque action, on le recale sur
+   l'écran après chaque rendu : quelle que soit l'action qui a fermé une
+   fenêtre ou changé d'onglet, l'historique suit. Fermer une fenêtre par
+   « Renoncer » consomme son entrée, pour que le bouton précédent ne bute pas
+   ensuite sur une fenêtre déjà fermée.
+   ============================================================ */
+let _recul = false;   // un history.back() lancé par nous, dont on attend l'effet
+const ecranVoulu = () => ({ ardoise:true, tab:state.tab, periode:state.periode || null, modal:!!state.modal });
+function synchroniserHistorique(){
+  if(_recul || !window.history || !history.pushState) return;
+  const v = ecranVoulu(), h = history.state || {};
+  if(!h.ardoise){ history.replaceState(v, ""); return; }
+  // L'écran a refermé quelque chose que l'historique tient encore ouvert :
+  // on recule d'un cran, et le recalage reprend à l'arrivée.
+  if((h.modal && !v.modal) || (h.periode && h.periode !== v.periode)){
+    _recul = true; history.back();
+    // Filet : s'il n'y avait rien derrière, aucun popstate n'arrivera. On
+    // réécrit alors l'entrée courante plutôt que de rester bloqué.
+    clearTimeout(synchroniserHistorique.t);
+    synchroniserHistorique.t = setTimeout(() => { if(_recul){ _recul = false; history.replaceState(ecranVoulu(), ""); } }, 400);
+    return;
+  }
+  if(h.tab === v.tab && h.periode === v.periode && h.modal === v.modal) return;
+  if((v.modal && !h.modal) || (v.periode && !h.periode) || v.tab !== h.tab) history.pushState(v, "");
+  else history.replaceState(v, "");
+}
+window.addEventListener("popstate", ev => {
+  if(_recul){ _recul = false; clearTimeout(synchroniserHistorique.t); synchroniserHistorique(); return; }
+  const s = ev.state && ev.state.ardoise ? ev.state : { tab:"accueil", periode:null, modal:false };
+  const tabChange = s.tab !== state.tab;
+  // Revenir sur une entrée « fenêtre ouverte » n'a pas de sens une fois la
+  // fenêtre perdue : on ne rouvre jamais une fenêtre depuis l'historique.
+  state.modal = null;
+  state.periode = s.periode && DB.periodes[s.periode] ? s.periode : null;
+  state.tab = TABS.some(t => t.id === s.tab) ? s.tab : "accueil";
+  if(!pret) return;
+  render();
+  if(tabChange) window.scrollTo(0,0);
+});
 
 /* Une fenêtre déjà ouverte se met à jour sur place : choisir un émoji, un sens
    ou une récurrence ne doit ni rejouer l'animation d'ouverture ni ramener la
@@ -2746,6 +2799,9 @@ async function demarrer(){
 
   state.neuf = DB.meta.vue !== VERSION;
   const rev = reveillerAnnuelles();
+  // Après un rechargement, l'entrée courante peut décrire un écran d'avant
+  // (une fenêtre ouverte) : l'application repart de l'accueil, l'entrée aussi.
+  try{ history.replaceState(ecranVoulu(), ""); }catch(e){}
   render();
   if(rev) toast(rev + (rev > 1 ? " récurrences annuelles reviennent" : " récurrence annuelle revient") + " ce mois-ci");
   majIcone();

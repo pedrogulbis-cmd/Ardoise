@@ -76,6 +76,32 @@ header.top{position:sticky;top:0;z-index:30;background:var(--voile);
   font-size:13px;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
 .esp:active{background:var(--fond2)}
 .esp.fam{border-color:var(--accB);background:var(--accF);color:var(--acc)}
+.esp span{max-width:28vw;overflow:hidden;text-overflow:ellipsis}
+.esp svg{flex:0 0 auto}
+/* La liste des portefeuilles, dans sa fenêtre. */
+.pfl{display:flex;align-items:center;gap:4px;border-top:1px solid var(--trait2)}
+.pfl:first-of-type{border-top:0}
+.pfl .pf-ch{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:12px 2px;text-align:left}
+.pfl .pf-ic{width:32px;height:32px;flex:0 0 32px;border-radius:9px;display:grid;place-items:center;
+  border:1px solid var(--trait);color:var(--gris)}
+.pfl.on .pf-ic{border-color:var(--accB);background:var(--accF);color:var(--acc)}
+.pfl .pf-n{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfl.on .pf-n{font-weight:600}
+.pfl .pf-d{display:block;font-size:12px;color:var(--gris);margin-top:1px}
+.pfl .iconbtn{width:34px;height:34px;flex:0 0 34px;border-color:transparent;color:var(--gris)}
+.pfl .iconbtn.dang{color:var(--dang)}
+.pf-new{display:flex;gap:8px;margin-top:6px}
+.pf-new input{flex:1;min-width:0}
+/* Émoji d'une ligne : il prend la place du pictogramme, sur le même fond. */
+.op-ic.emo{font-size:17px;line-height:1}
+.emos{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px;margin-top:2px}
+.emos button{height:38px;border-radius:9px;border:1px solid var(--trait);font-size:19px;line-height:1;
+  display:grid;place-items:center;background:var(--carte)}
+.emos button.on{border-color:var(--acc);background:var(--accF);box-shadow:0 0 0 1px var(--acc) inset}
+.emos .aucun{font-size:11.5px;color:var(--gris)}
+.emo-libre{display:flex;align-items:center;gap:8px;margin-top:8px}
+.emo-libre input[type=text]{width:76px;flex:0 0 76px;text-align:center;font-size:18px}
+.emo-libre .aide{margin:0}
 #esp-slot{display:inline-flex;align-items:center;gap:7px}
 .iconbtn{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;
   border:1px solid var(--trait);color:var(--texte);background:var(--carte)}
@@ -357,9 +383,17 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.0", d:"2026-11-29", t:"Portefeuilles et émojis", l:[
+    "Le bouton en haut de l'écran, qui affiche toujours le nom du portefeuille en cours, ouvre désormais la liste des portefeuilles : on y passe de l'un à l'autre d'une touche.",
+    "On peut créer autant de portefeuilles qu'on veut — vacances, travaux, voiture. Chacun accepte dépenses et revenus, et garde ses entrées, son budget, ses clôtures, son historique et ses récurrences.",
+    "Chaque portefeuille se renomme, Perso et Famille compris, et se supprime avec tout son contenu. Le bandeau permet de se raviser juste après.",
+    "Une ligne peut porter un émoji à la place du plus ou du moins : une grille des plus courants dans la fenêtre de saisie, et un petit champ pour tout autre émoji du clavier. Le fond garde la couleur du sens.",
+    "Un libellé déjà utilisé reprend son dernier émoji : une nouvelle ligne « Courses » retrouve 🛒 d'elle-même. On peut le changer ou l'enlever.",
+    "L'export propose tous les portefeuilles ou un seul ; les sauvegardes antérieures se restaurent toujours, chaque entrée retrouvant son portefeuille."
+  ]},
   { v:"1.7.0", d:"2026-11-21", t:"Corrections après clôture, récurrence annuelle", l:[
     "Dans l'historique, chaque entrée d'un mois clôturé se touche pour être modifiée : montant, libellé, note, date, sens. Elle reste dans son mois, dont le total et les dates se recalculent. On peut aussi la dupliquer ou la supprimer, avec le bandeau pour se raviser.",
     "Nouvelle récurrence « Annuelle », à côté de « Mensuelle » et « En N fois » : l'assurance, la taxe foncière, l'abonnement à l'année.",
@@ -588,6 +622,9 @@ const ICONES = {
   boucle:'<path d="M17 3.5 20.5 7 17 10.5"/><path d="M3.5 13v-2a4 4 0 0 1 4-4h13"/><path d="M7 20.5 3.5 17 7 13.5"/><path d="M20.5 11v2a4 4 0 0 1-4 4h-13"/>',
   perso:'<circle cx="12" cy="8" r="3.6"/><path d="M5.2 20c0-3.5 3-5.4 6.8-5.4S18.8 16.5 18.8 20"/>',
   famille:'<circle cx="8.6" cy="8.4" r="3"/><circle cx="16.8" cy="9.6" r="2.3"/><path d="M2.6 19.6c0-3.1 2.7-4.8 6-4.8s6 1.7 6 4.8"/><path d="M16.4 14.4c2.8 0 4.9 1.5 4.9 4.3"/>',
+  portef:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5V8"/><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20h12a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 5.5"/><circle cx="16.2" cy="14" r="1.1"/>',
+  coche:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  corbeille:'<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7"/>',
   oeil:'<path d="M2.4 12S6 5.8 12 5.8 21.6 12 21.6 12 18 18.2 12 18.2 2.4 12 2.4 12z"/><circle cx="12" cy="12" r="3"/>',
   oeilBarre:'<path d="M3.6 3.6 20.4 20.4"/><path d="M9.7 5.9A9.7 9.7 0 0 1 12 5.8c6 0 9.6 6.2 9.6 6.2a17.5 17.5 0 0 1-3.7 4.3"/><path d="M6.4 7.8A17.4 17.4 0 0 0 2.4 12S6 18.2 12 18.2c1.2 0 2.4-.2 3.4-.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'
 };
@@ -600,6 +637,9 @@ function icoSVG(t){
     '<path d="M22 20v24M32 20v24M42 20v24M17 46 47 18" fill="none" stroke="var(--surAcc)" ' +
     'stroke-width="5" stroke-linecap="round"/></svg>';
 }
+/* Perso et famille gardent leur silhouette ; les portefeuilles créés ensuite
+   prennent un portefeuille. */
+function icoPortefeuille(id){ return id === "perso" ? "perso" : id === "famille" ? "famille" : "portef"; }
 function svg(n, t, sw){
   return '<svg width="'+(t||20)+'" height="'+(t||20)+'" viewBox="0 0 24 24" fill="none" ' +
     'stroke="currentColor" stroke-width="'+(sw||1.8)+'" stroke-linecap="round" stroke-linejoin="round" ' +
@@ -615,7 +655,9 @@ function svg(n, t, sw){
    ============================================================ */
 const DEFAULTS = {
   version:SCHEMA, depenses:{}, periodes:{},
-  settings:{ theme:"clair", accent:ACCENTS[0][0], budget:0, budgetFam:0, espace:"perso",
+  settings:{ theme:"clair", accent:ACCENTS[0][0], espace:"perso", budgets:{},
+             portefeuilles:[ { id:"perso", nom:"Perso", revenus:true },
+                             { id:"famille", nom:"Famille", revenus:false } ],
              masque:false, reporterFuturs:true, accTri:"recent", aPortee:"tout",
              aPeriode:"tout", aTri:"recent", aSens:"tout" },
   meta:{ cree:Date.now(), modifie:0, exporte:0, vue:null }
@@ -718,28 +760,57 @@ function assembler(k){
   (k.periodes||[]).forEach(x => { d.periodes[x.id] = x; });
   d.settings = { ...DEFAULTS.settings, ...(k.kv.settings || {}) };
   d.meta     = { ...DEFAULTS.meta,     ...(k.kv.meta     || {}) };
+  migrerBudgets(d.settings);
   return d;
+}
+/* Avant les portefeuilles, les deux plafonds avaient chacun leur champ. Ils
+   rejoignent la table des budgets, indexée par portefeuille ; les anciens
+   champs disparaissent pour ne pas laisser deux vérités. */
+function migrerBudgets(s){
+  if(!s.budgets || typeof s.budgets !== "object") s.budgets = {};
+  if(s.budget && s.budgets.perso == null) s.budgets.perso = s.budget;
+  if(s.budgetFam && s.budgets.famille == null) s.budgets.famille = s.budgetFam;
+  delete s.budget; delete s.budgetFam;
+  if(!Array.isArray(s.portefeuilles) || !s.portefeuilles.length)
+    s.portefeuilles = JSON.parse(JSON.stringify(DEFAULTS.settings.portefeuilles));
 }
 /* Fusion d'une sauvegarde, jamais destructive : rien n'est écrasé, seules les
    entrées absentes sont ajoutées. Les identifiants font foi. */
 function fusionnerSauvegarde(x){
   if(!x || !x.depenses) throw new Error("format inattendu");
-  let nd = 0, np = 0, perso = 0, famille = 0;
+  let nd = 0, np = 0;
+  const touches = new Set();
   Object.entries(x.periodes||{}).forEach(([k,v]) => { if(!DB.periodes[k]){ DB.periodes[k] = v; np++; } });
   Object.entries(x.depenses||{}).forEach(([k,v]) => {
     if(DB.depenses[k]) return;
     DB.depenses[k] = v; nd++;
-    if(ardoiseDe(v) === "famille") famille++; else perso++;
+    touches.add(ardoiseDe(v));
   });
   // Une dépense rattachée à un mois absent retomberait dans le vide : on la
   // remet en cours plutôt que de la perdre.
   Object.values(DB.depenses).forEach(d => { if(d.periode && !DB.periodes[d.periode]) d.periode = ""; });
-  if(x.settings){
-    if(!DB.settings.budget && x.settings.budget) DB.settings.budget = x.settings.budget;
-    if(!DB.settings.budgetFam && x.settings.budgetFam) DB.settings.budgetFam = x.settings.budgetFam;
-  }
+  const s = x.settings ? { ...x.settings } : {};
+  // Une sauvegarde d'avant les portefeuilles ne connaît que perso et famille :
+  // on lui prête la liste par défaut, que migrerBudgets() fournit. Elle ne
+  // ramène alors un portefeuille supprimé que s'il apporte des entrées.
+  const explicite = Array.isArray(s.portefeuilles);
+  migrerBudgets(s);
+  // Les portefeuilles inconnus d'ici arrivent avec leur nom et leur budget ;
+  // ceux qui existent déjà gardent les leurs.
+  s.portefeuilles.forEach(p => {
+    if(portefeuille(p.id)) return;
+    if(!explicite && !touches.has(p.id)) return;
+    DB.settings.portefeuilles.push({ id:p.id, nom:p.nom, revenus:p.revenus !== false });
+  });
+  Object.entries(s.budgets).forEach(([k,v]) => { if(!DB.settings.budgets[k] && v) DB.settings.budgets[k] = v; });
+  // Filet : une entrée dont le portefeuille manque à la liste resterait
+  // invisible. On lui en crée un plutôt que de la cacher.
+  toutesDepenses().concat(toutesPeriodes()).forEach(e => {
+    const id = ardoiseDe(e);
+    if(!portefeuille(id)) DB.settings.portefeuilles.push({ id, nom:"Portefeuille importé", revenus:true });
+  });
   toutSalir();
-  return { nd, np, perso, famille };
+  return { nd, np, ou:[...touches].map(nomPortefeuille) };
 }
 
 /* ============================================================
@@ -750,16 +821,25 @@ function fusionnerSauvegarde(x){
    est en cours). Aucun total n'est stocké : tout se recalcule, donc rien ne
    peut diverger.
 
-   Deux ardoises cohabitent sans jamais se mêler : « perso », avec ses revenus
-   et son budget, et « famille », qui ne reçoit que des dépenses. Elles ne
-   partagent ni totaux, ni budget, ni clôtures, ni historique, ni récurrences.
-   Le bouton en haut de l'écran ne fait que choisir laquelle est affichée.
+   Plusieurs portefeuilles cohabitent sans jamais se mêler. « perso » et
+   « famille » existent d'origine ; famille ne reçoit que des dépenses, et
+   chaque portefeuille créé ensuite accepte les deux sens. Ils ne partagent ni
+   totaux, ni budget, ni clôtures, ni historique, ni récurrences. Le bouton en
+   haut de l'écran choisit lequel est affiché. Le champ « ardoise » des entrées
+   porte l'identifiant du portefeuille : il a gardé son nom d'origine pour que
+   les données et les sauvegardes déjà faites restent lisibles telles quelles.
    ============================================================ */
-const espace = () => DB.settings.espace === "famille" ? "famille" : "perso";
-const estFamille = () => espace() === "famille";
+const portefeuilles = () => DB.settings.portefeuilles;
+const portefeuille = id => portefeuilles().find(p => p.id === id) || null;
+const espace = () => portefeuille(DB.settings.espace) ? DB.settings.espace : portefeuilles()[0].id;
+const pfCourant = () => portefeuille(espace());
+const nomPortefeuille = id => (portefeuille(id) || {}).nom || "?";
+/* Seul le portefeuille famille d'origine refuse les revenus : c'est un pot
+   commun de charges, où un solde ne voudrait rien dire. */
+const accepteRevenus = () => pfCourant().revenus !== false;
 /* Une entrée d'avant les deux ardoises n'a pas de champ : elle est perso,
    comme elle l'a toujours été. */
-const ardoiseDe = x => x && x.ardoise === "famille" ? "famille" : "perso";
+const ardoiseDe = x => (x && x.ardoise) || "perso";
 const deLArdoise = x => ardoiseDe(x) === espace();
 
 const toutesDepenses = () => Object.values(DB.depenses);
@@ -775,10 +855,40 @@ const somme    = l => l.reduce((s,d) => s + (d.montant||0), 0);
 const sommeDep = l => somme(l.filter(d => !estRevenu(d)));
 const sommeRev = l => somme(l.filter(estRevenu));
 const futures = l => l.filter(d => d.date > todayISO());
-/* Chaque ardoise a son plafond : celui de la famille ne mord pas sur le tien. */
-const budget = () => (estFamille() ? DB.settings.budgetFam : DB.settings.budget) || 0;
+/* Chaque portefeuille a son plafond : celui de la famille ne mord pas sur le tien. */
+const budget = () => DB.settings.budgets[espace()] || 0;
 function fixerBudget(v){
-  if(estFamille()) DB.settings.budgetFam = v; else DB.settings.budget = v;
+  if(v) DB.settings.budgets[espace()] = v; else delete DB.settings.budgets[espace()];
+}
+/* Un nom de portefeuille sert d'identité à l'écran : deux pareils ne se
+   distingueraient plus dans le sélecteur. */
+function nomPris(nom, sauf){
+  const n = norm(nom);
+  return portefeuilles().some(p => p.id !== sauf && norm(p.nom) === n);
+}
+function creerPortefeuille(nom){
+  const p = { id:"pf-" + uid(), nom:nom.trim(), revenus:true };
+  portefeuilles().push(p);
+  sauver();
+  return p;
+}
+/* Supprimer un portefeuille emporte tout ce qu'il contient. Le paquet rendu
+   permet de tout remettre en place si l'on se ravise. */
+function supprimerPortefeuille(id){
+  const i = portefeuilles().findIndex(p => p.id === id);
+  if(i < 0 || portefeuilles().length < 2) return null;
+  const paq = {
+    portefeuille:{ ...portefeuilles()[i] }, rang:i, budget:DB.settings.budgets[id] || 0,
+    depenses:toutesDepenses().filter(d => ardoiseDe(d) === id).map(d => JSON.parse(JSON.stringify(d))),
+    periodes:toutesPeriodes().filter(p => ardoiseDe(p) === id).map(p => JSON.parse(JSON.stringify(p)))
+  };
+  paq.depenses.forEach(d => supprimerDepenseDB(d.id));
+  paq.periodes.forEach(p => supprimerPeriodeDB(p.id));
+  portefeuilles().splice(i, 1);
+  delete DB.settings.budgets[id];
+  if(DB.settings.espace === id) DB.settings.espace = portefeuilles()[0].id;
+  sauver();
+  return paq;
 }
 
 /* Tri d'affichage : la date décroissante, et à date égale la saisie la plus
@@ -896,7 +1006,7 @@ function parMois(l, net){
 
 function creerDepense(o){
   const d = { id:uid(), montant:o.montant, libelle:(o.libelle||"").trim(),
-              note:(o.note||"").trim(), sens:o.sens === "revenu" ? "revenu" : "depense",
+              note:(o.note||"").trim(), emoji:o.emoji || "", sens:o.sens === "revenu" ? "revenu" : "depense",
               date:o.date || todayISO(), rec:o.rec || null, issuDe:o.issuDe || "",
               ardoise:o.ardoise || espace(), periode:"", cree:Date.now() };
   DB.depenses[d.id] = d; sauverDepense(d);
@@ -933,7 +1043,7 @@ function propagerRecurrences(list, pid){
     if(r.mode === "annuel") return;
     if(r.mode === "fois" && (r.index || 1) >= (r.total || 1)) return;
     creerDepense({
-      montant:d.montant, libelle:d.libelle, note:d.note, sens:d.sens,
+      montant:d.montant, libelle:d.libelle, note:d.note, emoji:d.emoji, sens:d.sens,
       date:plusMois(d.date, 1), issuDe:pid, ardoise:ardoiseDe(d),
       rec: r.mode === "fois" ? { mode:"fois", total:r.total, index:(r.index||1) + 1 }
                              : { mode:"mensuel" }
@@ -955,7 +1065,7 @@ function reveillerAnnuelles(){
     if(!recDormante(d)) return;
     const suiv = plusMois(d.date, 12);
     if(cleMois(suiv) > mois) return;
-    creerDepense({ montant:d.montant, libelle:d.libelle, note:d.note, sens:d.sens,
+    creerDepense({ montant:d.montant, libelle:d.libelle, note:d.note, emoji:d.emoji, sens:d.sens,
                    date:suiv, ardoise:ardoiseDe(d), rec:{ mode:"annuel" } });
     d.rec = { ...d.rec, suite:true };
     sauverDepense(d);
@@ -1052,6 +1162,11 @@ function supprimerPeriode(pid){
 }
 /* Un paquet mis de côté avant suppression, restauré tel quel si on se ravise. */
 function restaurerPaquet(paq){
+  if(paq.portefeuille && !portefeuille(paq.portefeuille.id)){
+    portefeuilles().splice(Math.min(paq.rang || 0, portefeuilles().length), 0, paq.portefeuille);
+    if(paq.budget) DB.settings.budgets[paq.portefeuille.id] = paq.budget;
+    sauver();
+  }
   (paq.periodes||[]).forEach(p => { DB.periodes[p.id] = p; sauverPeriode(p); });
   (paq.depenses||[]).forEach(d => { DB.depenses[d.id] = d; sauverDepense(d); });
   (paq.depenses||[]).forEach(d => { if(d.periode) bornerPeriode(d.periode); });
@@ -1105,17 +1220,20 @@ function dessiner(){
 
   const slot = document.getElementById("esp-slot");
   if(slot){
-    const f = estFamille(), mq = masque();
+    const pf = pfCourant(), mq = masque();
+    // Teinté hors du premier portefeuille : on ne saisit pas une dépense perso
+    // dans le pot commun sans s'en apercevoir.
+    const autre = pf.id !== portefeuilles()[0].id;
     slot.innerHTML =
       '<button class="iconbtn' + (mq ? " on" : "") + '" data-act="basculer-masque" ' +
         'title="' + (mq ? "Réafficher les montants" : "Masquer les montants") + '" ' +
         'aria-label="' + (mq ? "Montants masqués, toucher pour les réafficher"
                              : "Masquer les montants") + '">' +
         svg(mq ? "oeilBarre" : "oeil", 17) + '</button>' +
-      '<button class="esp' + (f ? " fam" : "") + '" data-act="basculer-espace" ' +
-        'title="Passer sur l\'ardoise ' + (f ? "perso" : "famille") + '" ' +
-        'aria-label="Ardoise ' + (f ? "famille" : "perso") + ', toucher pour changer">' +
-        svg(f ? "famille" : "perso", 17) + '<span>' + (f ? "Famille" : "Perso") + '</span></button>';
+      '<button class="esp' + (autre ? " fam" : "") + '" data-act="portefeuilles" ' +
+        'title="Changer ou créer un portefeuille" ' +
+        'aria-label="Portefeuille ' + esc(pf.nom) + ', toucher pour changer ou en créer un">' +
+        svg(icoPortefeuille(pf.id), 17) + '<span>' + esc(pf.nom) + '</span></button>';
   }
 
   // Le champ de recherche est redessiné à chaque frappe : sans cela, le
@@ -1132,6 +1250,13 @@ function dessiner(){
   else if(state.tab === "histo")   v.innerHTML = vueHistorique();
   else                             v.innerHTML = vueReglages();
 
+  if(state.periode && !DB.periodes[state.periode]) state.periode = null;
+  $("#sheet").innerHTML = state.periode ? vuePeriode(DB.periodes[state.periode]) : "";
+  $("#modal").innerHTML = state.modal ? vueModal(state.modal) : "";
+
+  // Le curseur est rendu une fois tout redessiné, fenêtres comprises : un
+  // champ de modale redessiné pendant la frappe (la reprise d'un émoji) doit
+  // garder la main comme le champ de recherche.
   if(fid){
     const el = document.getElementById(fid);
     if(el && el !== document.activeElement){
@@ -1139,10 +1264,6 @@ function dessiner(){
       if(sel && el.setSelectionRange){ try{ el.setSelectionRange(sel[0], sel[1]); }catch(e){} }
     }
   }
-
-  if(state.periode && !DB.periodes[state.periode]) state.periode = null;
-  $("#sheet").innerHTML = state.periode ? vuePeriode(DB.periodes[state.periode]) : "";
-  $("#modal").innerHTML = state.modal ? vueModal(state.modal) : "";
 
   const couvert = !!($("#sheet").firstChild || $("#modal").firstChild);
   document.body.style.overflow = couvert ? "hidden" : "";
@@ -1156,6 +1277,43 @@ function dessiner(){
   }
 }
 
+/* ---------- émoji d'une ligne ----------
+   Facultatif, il prend la place du plus ou du moins. Le fond reste celui du
+   sens — vert pour un revenu, rouge pour une dépense — : l'émoji dit ce que
+   c'est, la couleur continue de dire dans quel sens va l'argent. */
+const EMOJIS = ["🛒","🍔","☕","🍷","⛽","🚗","🚆","🏠","💡","💧","📱","🌐",
+                "🎬","🎮","📚","👕","💊","🐶","🎁","✈️","🏖️","💰","💼","🔧"];
+function icoLigne(d, prev){
+  const rev = estRevenu(d);
+  if(d.emoji) return '<span class="op-ic emo' + (rev ? " rev" : "") + '" aria-hidden="true">' + esc(d.emoji) + '</span>';
+  return '<span class="op-ic' + (rev ? " rev" : "") + '">' + svg(prev ? "horloge" : (rev ? "plus" : "moins"), 15, 2) + '</span>';
+}
+/* Un émoji est souvent fait de plusieurs caractères (✈️, 👨‍👩‍👧) : on garde le
+   premier « graphème », ce que l'œil voit comme un seul signe. */
+function premierSigne(s){
+  s = String(s || "").trim();
+  if(!s) return "";
+  try{
+    if(window.Intl && Intl.Segmenter){
+      const it = new Intl.Segmenter("fr", { granularity:"grapheme" }).segment(s)[Symbol.iterator]().next();
+      return it.value ? it.value.segment : "";
+    }
+  }catch(e){}
+  return Array.from(s)[0] || "";
+}
+/* Le dernier émoji donné à un libellé, dans ce portefeuille : une nouvelle
+   ligne « Courses » reprend 🛒 sans qu'on le choisisse à nouveau. */
+function emojiPour(lib){
+  const n = norm(lib);
+  if(!n) return "";
+  let best = null;
+  depensesAll().forEach(d => {
+    if(!d.emoji || norm(d.libelle) !== n) return;
+    if(!best || (d.cree||0) > (best.cree||0)) best = d;
+  });
+  return best ? best.emoji : "";
+}
+
 /* ============================================================
    ACCUEIL
    Le total est l'élément le plus grand de l'écran : c'est la réponse à la
@@ -1166,7 +1324,7 @@ function ligneDepense(d){
   const prev = d.date > todayISO();
   const note = (d.note || "").trim();
   return '<button class="op' + (prev ? " prev" : "") + '" data-act="modifier-depense" data-id="' + d.id + '">' +
-    '<span class="op-ic' + (rev ? " rev" : "") + '">' + svg(prev ? "horloge" : (rev ? "plus" : "moins"), 15, 2) + '</span>' +
+    icoLigne(d, prev) +
     '<span class="op-mid"><span class="op-lib">' + esc(libelleDe(d)) +
       (d.rec ? '<span class="badge rec">' + esc(libelleRec(d.rec)) + '</span>' : "") +
       (prev ? '<span class="tagprev">à venir</span>' : "") + '</span>' +
@@ -1204,7 +1362,7 @@ function vueAccueil(){
   const totFut = sommeDep(fut);
   const mode = DB.settings.accTri || "recent";
   const solde = tot - rev;
-  const fam = estFamille();
+  const fam = !accepteRevenus();
 
   // En famille, il n'y a que des dépenses : le solde vaudrait le total, et
   // « solde » ne dirait rien de plus que « dépenses ».
@@ -1231,8 +1389,8 @@ function vueAccueil(){
 
   if(!list.length){
     return h + '<div class="ops"><div class="vide"><b>' +
-      (fam ? "Rien sur l'ardoise famille" : "Rien sur l'ardoise") + '</b>' +
-      (fam ? "Ajoute les charges du foyer — loyer, électricité, eau. Elles restent ici et ne touchent jamais ton perso."
+      'Rien dans « ' + esc(pfCourant().nom) + ' »</b>' +
+      (fam ? "Ajoute les charges du foyer — loyer, électricité, eau. Elles restent ici et ne touchent jamais tes autres portefeuilles."
            : "Ajoute une dépense, elle s'inscrit à la date du jour — ou à celle que tu choisis.") +
       '</div></div>';
   }
@@ -1280,7 +1438,7 @@ function ligneResultat(d){
   const note = (d.note || "").trim();
   return '<button class="op' + (prev ? " prev" : "") + '" ' +
     'data-act="' + (p ? "ouvrir-periode" : "modifier-depense") + '" data-id="' + (p ? p.id : d.id) + '">' +
-    '<span class="op-ic' + (rev ? " rev" : "") + '">' + svg(prev ? "horloge" : (rev ? "plus" : "moins"), 15, 2) + '</span>' +
+    icoLigne(d, prev) +
     '<span class="op-mid"><span class="op-lib">' + esc(libelleDe(d)) +
       (p ? '<span class="badge">' + esc(p.titre) + '</span>' : "") +
       (d.rec ? '<span class="badge rec">' + esc(libelleRec(d.rec)) + '</span>' : "") +
@@ -1293,7 +1451,7 @@ function ligneResultat(d){
 function vueAnalyse(){
   const s = DB.settings;
   const q = state.q;
-  const fam = estFamille();
+  const fam = !accepteRevenus();
   // L'ardoise famille n'ayant que des dépenses, son filtre de sens n'aurait
   // qu'une position utile : il disparaît.
   const sens = fam ? "dep" : s.aSens;
@@ -1570,7 +1728,7 @@ function vuePeriode(p){
       // Une ligne d'un mois clôturé se touche comme sur l'accueil : l'erreur de
       // saisie découverte après la clôture se corrige sans rouvrir le mois.
       h += '<button class="op" data-act="modifier-depense" data-id="' + d.id + '">' +
-        '<span class="op-ic' + (rv ? " rev" : "") + '">' + svg(rv ? "plus" : "moins",15,2) + '</span>' +
+        icoLigne(d, false) +
         '<span class="op-mid"><span class="op-lib">' + esc(libelleDe(d)) +
           (d.rec ? '<span class="badge rec">' + esc(libelleRec(d.rec)) + '</span>' : "") + '</span>' +
         (note ? '<span class="op-note">' + esc(note) + '</span>' : "") + '</span>' +
@@ -1595,6 +1753,22 @@ function champMontant(val){
   return '<div class="champ"><label for="m-montant">Montant</label>' +
     '<div class="mt-in"><input type="text" id="m-montant" inputmode="decimal" autocomplete="off" ' +
       'placeholder="0,00" value="' + esc(val || "") + '"><span class="mt-eur">€</span></div></div>';
+}
+/* La grille couvre l'essentiel d'une touche ; le petit champ accepte tout le
+   reste depuis le clavier du téléphone. Un émoji tapé qui n'est pas dans la
+   grille s'y ajoute en tête, sélectionné, pour qu'on voie ce qui est retenu. */
+function champEmoji(m){
+  const e = m.emoji || "";
+  const grille = EMOJIS.indexOf(e) === -1 && e ? [e].concat(EMOJIS) : EMOJIS;
+  return '<div class="champ"><label>Émoji <span style="color:var(--gris2)">facultatif</span></label>' +
+    '<div class="emos">' +
+      '<button class="aucun' + (!e ? " on" : "") + '" data-act="emo" data-id="" aria-label="Aucun émoji">aucun</button>' +
+      grille.map(x => '<button class="' + (x === e ? "on" : "") + '" data-act="emo" data-id="' + esc(x) + '">' + esc(x) + '</button>').join("") +
+    '</div>' +
+    '<div class="emo-libre"><input type="text" id="m-emo" autocomplete="off" enterkeyhint="done" ' +
+      'aria-label="Autre émoji" placeholder="🙂" value="">' +
+      '<div class="aide">Un autre, depuis le clavier.' +
+        (m.emoAuto ? ' Repris de la dernière « ' + esc(m.libelle || "") + ' ».' : "") + '</div></div></div>';
 }
 function boiteBoutons(valider, act){
   return '<div class="btns pied">' +
@@ -1630,16 +1804,17 @@ function champRecClos(m){
 function vueModal(m){
   let c = "";
   if(m.type === "depense"){
-    const fam = estFamille();
+    const fam = !accepteRevenus();
     const rev = !fam && m.sens === "revenu";
     const rec = m.rec || "aucune";
     const pc = m.periode && DB.periodes[m.periode];
     c = '<h3>' + (m.id ? (rev ? "Modifier le revenu" : "Modifier la dépense")
                        : (rev ? "Nouveau revenu" : "Nouvelle dépense")) + '</h3>' +
       '<div class="sous">' + (pc ? "Mois clôturé « " + esc(pc.titre) + " » — l'entrée y reste, seuls ses champs changent."
-                                  : fam ? "Ardoise famille — une charge du foyer, sans effet sur ton perso."
-                                  : m.id ? "Tout reste modifiable, y compris le sens."
-                                         : "La date du jour est déjà remplie.") + '</div>' +
+                                  : fam ? "Portefeuille « " + esc(pfCourant().nom) + " » — dépenses seules, sans effet sur les autres."
+                                  : (portefeuilles().length > 1 ? "Portefeuille « " + esc(pfCourant().nom) + " ». " : "") +
+                                    (m.id ? "Tout reste modifiable, y compris le sens."
+                                          : "La date du jour est déjà remplie.")) + '</div>' +
       // L'ardoise famille ne reçoit que des dépenses : le choix du sens n'y a
       // pas lieu d'être.
       (fam ? "" :
@@ -1652,6 +1827,7 @@ function vueModal(m){
       '<input type="text" id="m-lib" autocomplete="off" placeholder="' +
         (fam ? "Loyer, électricité, eau…" : rev ? "Salaire, remboursement…" : "Courses, essence, resto…") +
         '" value="' + esc(m.libelle||"") + '"></div>' +
+      champEmoji(m) +
       '<div class="champ"><label for="m-note">Note <span style="color:var(--gris2)">facultative</span></label>' +
       '<textarea id="m-note" rows="2" autocomplete="off" placeholder="Le détail qu\'on oublie en trois mois">' + esc(m.note||"") + '</textarea>' +
       '<div class="aide">La recherche fouille les notes autant que les libellés.</div></div>' +
@@ -1683,6 +1859,51 @@ function vueModal(m){
         '<button class="btn" style="flex:1" data-act="dupliquer-depense" data-id="' + m.id + '">Dupliquer</button>' +
         '<button class="btn dang" style="flex:1" data-act="supprimer-depense" data-id="' + m.id + '">Supprimer</button></div>' : "") +
       boiteBoutons("Valider", m.id ? "depense-enregistrer" : "depense-creer");
+  }
+  else if(m.type === "portefeuilles"){
+    const cur = espace(), seul = portefeuilles().length < 2;
+    c = '<h3>Portefeuilles</h3>' +
+      '<div class="sous">Chacun a ses entrées, son budget, ses clôtures et son historique. Rien ne se mélange.</div>' +
+      portefeuilles().map(p => {
+        const en = toutesDepenses().filter(d => ardoiseDe(d) === p.id && !d.periode).length;
+        const nm = toutesPeriodes().filter(x => ardoiseDe(x) === p.id).length;
+        const on = p.id === cur;
+        return '<div class="pfl' + (on ? " on" : "") + '">' +
+          '<button class="pf-ch" data-act="pf-choisir" data-id="' + esc(p.id) + '">' +
+            '<span class="pf-ic">' + svg(on ? "coche" : icoPortefeuille(p.id), 17, on ? 2.2 : 1.8) + '</span>' +
+            '<span style="min-width:0"><span class="pf-n">' + esc(p.nom) + '</span>' +
+            '<span class="pf-d">' + en + (en > 1 ? " entrées en cours" : " entrée en cours") + ' · ' +
+              nm + ' mois clôturé' + (nm > 1 ? "s" : "") +
+              (p.revenus === false ? " · dépenses seules" : "") + '</span></span></button>' +
+          '<button class="iconbtn" data-act="pf-renommer" data-id="' + esc(p.id) + '" aria-label="Renommer ' + esc(p.nom) + '">' +
+            svg("crayon", 16) + '</button>' +
+          (seul ? "" : '<button class="iconbtn dang" data-act="pf-supprimer" data-id="' + esc(p.id) + '" aria-label="Supprimer ' + esc(p.nom) + '">' +
+            svg("corbeille", 16) + '</button>') +
+        '</div>';
+      }).join("") +
+      '<div class="champ" style="margin-top:16px"><label for="m-pf-nom">Nouveau portefeuille</label>' +
+      '<div class="pf-new"><input type="text" id="m-pf-nom" autocomplete="off" maxlength="30" ' +
+        'placeholder="Vacances, travaux, voiture…" value="' + esc(m.nom || "") + '"></div>' +
+      '<div class="aide">Il accepte dépenses et revenus, et devient le portefeuille affiché.</div></div>' +
+      boiteBoutons("Créer", "pf-creer");
+  }
+  else if(m.type === "pf-renommer"){
+    c = '<h3>Renommer le portefeuille</h3>' +
+      '<div class="champ"><label for="m-titre">Nom</label>' +
+      '<input type="text" id="m-titre" autocomplete="off" maxlength="30" value="' + esc(m.titre||"") + '"></div>' +
+      boiteBoutons("Enregistrer", "pf-renommer-ok");
+  }
+  else if(m.type === "pf-supprimer"){
+    const nd = toutesDepenses().filter(d => ardoiseDe(d) === m.id).length;
+    const np = toutesPeriodes().filter(p => ardoiseDe(p) === m.id).length;
+    c = '<h3>Supprimer « ' + esc(m.titre) + ' » ?</h3>' +
+      '<div class="sous">Le portefeuille disparaît avec tout ce qu\'il contient.</div>' +
+      '<div class="avert"><b>' + nd + (nd > 1 ? " entrées" : " entrée") + ' et ' + np + ' mois clôturé' + (np > 1 ? "s" : "") +
+        '</b> seront supprimés, récurrences et budget compris. Tu pourras revenir en arrière depuis le bandeau qui suivra, ' +
+        'le temps qu\'il reste affiché — une sauvegarde avant n\'est pas de trop.</div>' +
+      '<div class="btns pied">' +
+      '<button class="btn" style="flex:0 0 auto" data-act="portefeuilles">Renoncer</button>' +
+      '<button class="btn dang" style="flex:1" data-act="pf-supprimer-ok" data-id="' + esc(m.id) + '">Supprimer</button></div>';
   }
   else if(m.type === "budget"){
     c = '<h3>Budget du mois</h3>' +
@@ -1758,11 +1979,11 @@ function vueModal(m){
   else if(m.type === "export"){
     c = '<h3>Exporter une sauvegarde</h3>' +
       '<div class="sous">Un fichier JSON. Ce qu\'il contient est ce que tu pourras restaurer : ' +
-      'une sauvegarde perso ne ramènera jamais la famille, et l\'inverse.</div>' +
-      PORTEES_SAUV.map(([k,titre,desc]) => {
+      'la sauvegarde d\'un portefeuille ne ramènera jamais les autres.</div>' +
+      porteesSauv().map(([k,titre,desc]) => {
         const c2 = comptePortee(k);
-        return '<button class="lig" style="width:100%;text-align:left" data-act="exporter-ok" data-id="' + k + '">' +
-          '<span class="l">' + titre +
+        return '<button class="lig" style="width:100%;text-align:left" data-act="exporter-ok" data-id="' + esc(k) + '">' +
+          '<span class="l">' + esc(titre) +
           '<span class="d">' + esc(desc) + ' — ' + c2.d + (c2.d > 1 ? " entrées" : " entrée") +
           ', ' + c2.p + (c2.p > 1 ? " mois" : " mois") + '</span></span>' +
           '<span class="pgo">' + svg("chev",16) + '</span></button>';
@@ -1814,10 +2035,10 @@ function vueReglages(){
     '<div class="total-sub"><span class="mono">v' + VERSION + '</span><span>schéma ' + SCHEMA + '</span></div></section>';
 
   h += '<div class="bloc"><div class="bloc-h">Budget</div><div class="bloc-b">' +
-    '<div class="lig"><div class="l">Budget du mois — ardoise ' + (estFamille() ? "famille" : "perso") +
+    '<div class="lig"><div class="l">Budget du mois — ' + esc(pfCourant().nom) +
     '<div class="d">' +
-      (budget() ? "Jauge et couleurs actives. L'autre ardoise garde le sien."
-                : "Aucun budget : total en noir, sans jauge. Chaque ardoise a le sien.") +
+      (budget() ? "Jauge et couleurs actives. Les autres portefeuilles gardent le leur."
+                : "Aucun budget : total en noir, sans jauge. Chaque portefeuille a le sien.") +
     '</div></div><button class="btn" data-act="modifier-budget">' +
       (budget() ? esc(fmt(budget())) : "Définir") + '</button></div>' +
     (budget() ? '<div class="lig"><div class="l">Retirer le budget<div class="d">Le total redevient neutre.</div></div>' +
@@ -1840,13 +2061,13 @@ function vueReglages(){
 
   const q = state.quota;
   h += '<div class="bloc"><div class="bloc-h">Données</div><div class="bloc-b">' +
-    '<div class="lig"><div class="l">Sauvegarde<div class="d">Les deux ardoises, ou une seule.</div></div>' +
+    '<div class="lig"><div class="l">Sauvegarde<div class="d">Tous les portefeuilles, ou un seul.</div></div>' +
       '<button class="btn" data-act="exporter">Exporter</button></div>' +
-    '<div class="lig"><div class="l">Restaurer<div class="d">Chaque entrée retrouve son ardoise. Ajoute ce qui manque, n\'écrase rien.</div></div>' +
+    '<div class="lig"><div class="l">Restaurer<div class="d">Chaque entrée retrouve son portefeuille. Ajoute ce qui manque, n\'écrase rien.</div></div>' +
       '<button class="btn" data-act="importer">Importer</button></div>' +
     '<div class="lig"><div class="l">Contenu<div class="d">' +
       toutesDepenses().length + (toutesDepenses().length > 1 ? " entrées · " : " entrée · ") +
-      toutesPeriodes().length + " mois · les deux ardoises" +
+      toutesPeriodes().length + " mois · " + portefeuilles().length + " portefeuilles" +
       '</div></div><span class="mono" style="font-size:12px;color:var(--gris)">' +
       (DB.meta.exporte ? "export " + esc(quand(DB.meta.exporte)) : "jamais exporté") + '</span></div>' +
     (q && q.usage != null ? '<div class="lig" style="display:block"><div class="l">Espace utilisé<div class="d">' +
@@ -1875,6 +2096,15 @@ function vueReglages(){
 /* ============================================================
    ACTIONS
    ============================================================ */
+/* Rien du portefeuille quitté ne doit rester à l'écran : ni fiche de mois
+   ouverte, ni recherche en cours. */
+function allerPortefeuille(id){
+  DB.settings.espace = id;
+  state.periode = null; state.modal = null; state.q = "";
+  state.limite = 30; state.groupes = false;
+  sauver(true);
+  render(); window.scrollTo(0,0);
+}
 function ouvrirModal(m){ state.modal = m; render(); }
 function fermerModal(){ state.modal = null; render(); }
 
@@ -1897,7 +2127,7 @@ function lireDepenseModal(){
   const libelle = (($("#m-lib") || {}).value || "").trim();
   const note = (($("#m-note") || {}).value || "").trim();
   const date = (($("#m-date") || {}).value || "").trim() || todayISO();
-  const sens = (!estFamille() && m.sens === "revenu") ? "revenu" : "depense";
+  const sens = (accepteRevenus() && m.sens === "revenu") ? "revenu" : "depense";
   let rec = null;
   if(m.rec === "mensuel") rec = { mode:"mensuel" };
   else if(m.rec === "annuel") rec = { mode:"annuel" };
@@ -1905,7 +2135,7 @@ function lireDepenseModal(){
     const n = Math.max(2, Math.min(60, parseInt((($("#m-fois") || {}).value || m.fois || "3"), 10) || 3));
     rec = { mode:"fois", total:n, index:Math.min(m.recIndex || 1, n) };
   }
-  return { montant, libelle, note, date, sens, rec };
+  return { montant, libelle, note, date, sens, rec, emoji:m.emoji || "" };
 }
 
 document.addEventListener("click", async ev => {
@@ -1934,15 +2164,49 @@ document.addEventListener("click", async ev => {
     return;
   }
 
-  /* ---- ardoise courante ---- */
-  if(act === "basculer-espace"){
-    DB.settings.espace = estFamille() ? "perso" : "famille";
-    // Rien de l'ardoise quittée ne doit rester à l'écran : ni fiche de mois
-    // ouverte, ni recherche en cours.
-    state.periode = null; state.modal = null; state.q = "";
-    state.limite = 30; state.groupes = false;
-    sauver(true);
-    render(); window.scrollTo(0,0);
+  /* ---- portefeuilles ---- */
+  if(act === "portefeuilles"){ ouvrirModal({ type:"portefeuilles", nom:"" }); return; }
+  if(act === "pf-choisir"){
+    if(!portefeuille(id)) return;
+    allerPortefeuille(id);
+    return;
+  }
+  if(act === "pf-creer"){
+    const nom = (($("#m-pf-nom") || {}).value || "").trim();
+    if(!nom){ toast("Donne-lui un nom"); const c = $("#m-pf-nom"); if(c) c.focus(); return; }
+    if(nomPris(nom)){ state.modal.nom = nom; toast("« " + nom + " » existe déjà"); render(); return; }
+    const p = creerPortefeuille(nom);
+    allerPortefeuille(p.id);
+    toast("Portefeuille « " + p.nom + " » créé");
+    return;
+  }
+  if(act === "pf-renommer"){
+    const p = portefeuille(id);
+    if(p) ouvrirModal({ type:"pf-renommer", id:p.id, titre:p.nom, focus:"m-titre" });
+    return;
+  }
+  if(act === "pf-renommer-ok"){
+    const p = portefeuille(state.modal.id);
+    const t = (($("#m-titre") || {}).value || "").trim();
+    if(!p) return;
+    if(!t){ toast("Le nom ne peut pas être vide"); return; }
+    if(nomPris(t, p.id)){ toast("« " + t + " » existe déjà"); return; }
+    p.nom = t; sauver();
+    ouvrirModal({ type:"portefeuilles", nom:"" });
+    return;
+  }
+  if(act === "pf-supprimer"){
+    const p = portefeuille(id);
+    if(p && portefeuilles().length > 1) ouvrirModal({ type:"pf-supprimer", id:p.id, titre:p.nom });
+    return;
+  }
+  if(act === "pf-supprimer-ok"){
+    const nom = nomPortefeuille(id);
+    const paq = supprimerPortefeuille(id);
+    if(!paq) return;
+    corbeille = paq;
+    allerPortefeuille(espace());
+    toast("« " + nom + " » supprimé", "annuler-suppr");
     return;
   }
 
@@ -1980,7 +2244,17 @@ document.addEventListener("click", async ev => {
     ouvrirModal({ type:"depense", id:d.id, montant:brut(d.montant), libelle:d.libelle,
       note:d.note || "", date:d.date, sens:estRevenu(d) ? "revenu" : "depense",
       rec:d.rec ? d.rec.mode : "aucune", fois:d.rec && d.rec.total ? String(d.rec.total) : "3",
-      recIndex:d.rec && d.rec.index || 1, periode:d.periode || "" });
+      recIndex:d.rec && d.rec.index || 1, periode:d.periode || "",
+      // Modifier une entrée ne lui impose jamais l'émoji d'une autre : la
+      // reprise automatique ne vaut que pour une nouvelle ligne.
+      emoji:d.emoji || "", emoManuel:true });
+    return;
+  }
+  if(act === "emo"){
+    capturerModal();
+    state.modal.emoji = id || "";
+    state.modal.emoManuel = true; state.modal.emoAuto = false;
+    render();
     return;
   }
   if(act === "bascule-reconduire"){
@@ -2008,7 +2282,7 @@ document.addEventListener("click", async ev => {
       const d = DB.depenses[state.modal.id];
       if(d){
         d.montant = v.montant; d.libelle = v.libelle; d.note = v.note;
-        d.date = v.date; d.sens = v.sens;
+        d.date = v.date; d.sens = v.sens; d.emoji = v.emoji;
         // Une entrée clôturée garde sa récurrence telle quelle : sa suite existe
         // déjà. Seule l'annuelle en attente peut être arrêtée.
         if(!d.periode){
@@ -2031,7 +2305,7 @@ document.addEventListener("click", async ev => {
     if(!d) return;
     // La copie prend la date du jour et repart sans récurrence : dupliquer un
     // abonnement pour en faire un second abonnement serait rarement voulu.
-    const c = creerDepense({ montant:d.montant, libelle:d.libelle, note:d.note,
+    const c = creerDepense({ montant:d.montant, libelle:d.libelle, note:d.note, emoji:d.emoji,
                              sens:d.sens, date:todayISO(), rec:null });
     fermerModal();
     toast("Dupliquée au " + relDate(c.date));
@@ -2192,7 +2466,29 @@ document.addEventListener("click", async ev => {
 
 /* La recherche se fait à la frappe, sans bouton à viser. */
 document.addEventListener("input", ev => {
-  if(!ev.target || ev.target.id !== "a-q") return;
+  const t = ev.target;
+  const m = state.modal;
+  // Un émoji tapé au clavier remplace le choix de la grille.
+  if(t && t.id === "m-emo" && m){
+    const e = premierSigne(t.value);
+    if(!e) return;
+    capturerModal();
+    m.emoji = e; m.emoManuel = true; m.emoAuto = false;
+    render();
+    const champ = $("#m-emo"); if(champ) champ.blur();
+    return;
+  }
+  // Taper un libellé déjà connu reprend son émoji, tant qu'on n'en a pas
+  // choisi un soi-même.
+  if(t && t.id === "m-lib" && m && m.type === "depense" && !m.emoManuel){
+    const e = emojiPour(t.value);
+    if(e === (m.emoji || "")) return;
+    capturerModal();
+    m.emoji = e; m.emoAuto = !!e;
+    render();
+    return;
+  }
+  if(!t || t.id !== "a-q") return;
   state.q = ev.target.value;
   state.limite = 30;
   render();
@@ -2215,14 +2511,18 @@ document.addEventListener("keydown", ev => {
 /* ============================================================
    IMPORT / EXPORT
    ============================================================ */
-/* Une sauvegarde peut ne retenir qu'une ardoise. Le fichier dit ce qu'il
-   contient, et n'emporte que le budget de la portée choisie : restaurer une
-   sauvegarde perso ne doit rien réveiller du côté famille. */
-const PORTEES_SAUV = [
-  ["tout","Les deux ardoises","perso et famille dans un seul fichier"],
-  ["perso","Perso seulement","les entrées, mois et budget perso"],
-  ["famille","Famille seulement","les entrées, mois et budget famille"]
-];
+/* Une sauvegarde peut ne retenir qu'un portefeuille. Le fichier dit ce qu'il
+   contient, et n'emporte que le portefeuille et le budget de la portée
+   choisie : restaurer une sauvegarde perso ne doit rien réveiller ailleurs. */
+function porteesSauv(){
+  return [["tout", "Tous les portefeuilles", portefeuilles().map(p => p.nom).join(", ") + " dans un seul fichier"]]
+    .concat(portefeuilles().map(p => [p.id, p.nom + " seulement", "ses entrées, ses mois et son budget"]));
+}
+/* Le nom de fichier porte la portée, lisible : ardoise-vacances-20261129.json. */
+function slugPortee(p){
+  if(p === "tout") return "";
+  return "-" + (norm(nomPortefeuille(p)).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "portefeuille");
+}
 function filtrerPortee(obj, portee){
   const r = {};
   Object.entries(obj).forEach(([k,v]) => { if(portee === "tout" || ardoiseDe(v) === portee) r[k] = v; });
@@ -2234,9 +2534,11 @@ function comptePortee(portee){
 }
 function contenuSauvegarde(portee){
   const p = portee || "tout";
-  const reglages = { ...DB.settings };
-  if(p === "perso") delete reglages.budgetFam;
-  if(p === "famille") delete reglages.budget;
+  const reglages = JSON.parse(JSON.stringify(DB.settings));
+  if(p !== "tout"){
+    reglages.portefeuilles = reglages.portefeuilles.filter(x => x.id === p);
+    reglages.budgets = reglages.budgets[p] ? { [p]:reglages.budgets[p] } : {};
+  }
   return JSON.stringify({ app:"ardoise", appVersion:VERSION, schema:SCHEMA, portee:p,
     depenses:filtrerPortee(DB.depenses, p), periodes:filtrerPortee(DB.periodes, p),
     settings:reglages, meta:DB.meta }, null, 2);
@@ -2251,13 +2553,13 @@ function telecharger(nom, blob){
 function exporterJSON(portee){
   const p = portee || "tout";
   const d = new Date();
-  const nom = "ardoise" + (p === "tout" ? "" : "-" + p) + "-" +
+  const nom = "ardoise" + slugPortee(p) + "-" +
     d.getFullYear() + p2(d.getMonth()+1) + p2(d.getDate()) + ".json";
   telecharger(nom, new Blob([contenuSauvegarde(p)], { type:"application/json" }));
   DB.meta.exporte = Date.now(); sauver(true); render();
   const c = comptePortee(p);
   toast(c.d + (c.d > 1 ? " entrées exportées" : " entrée exportée") +
-        (p === "tout" ? "" : " — " + p));
+        (p === "tout" ? "" : " — " + nomPortefeuille(p)));
 }
 async function importerFichier(f){
   try{
@@ -2265,7 +2567,7 @@ async function importerFichier(f){
     const r = fusionnerSauvegarde(x);
     reveillerAnnuelles();
     render();
-    const ou = r.perso && r.famille ? "" : r.famille ? " en famille" : r.perso ? " en perso" : "";
+    const ou = r.ou.length === 1 ? " dans « " + r.ou[0] + " »" : "";
     toast(r.nd + (r.nd > 1 ? " entrées" : " entrée") + " et " + r.np + " mois ajoutés" + ou);
   }catch(e){
     toast("Fichier illisible : " + ((e && e.message) || e));

@@ -288,6 +288,7 @@ textarea{resize:vertical;min-height:44px;line-height:1.45;font-family:inherit}
 .raccourcis{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .raccourcis button{font-size:12.5px;padding:6px 10px;border-radius:8px;border:1px solid var(--trait);
   color:var(--gris);background:var(--carte);font-family:"IBM Plex Mono",monospace}
+.raccourcis button.on{background:var(--acc);border-color:var(--acc);color:var(--surAcc)}
 .aide{font-size:12px;color:var(--gris2);margin-top:6px}
 .btn.wide{width:100%}
 /* Une ligne de réglage transformée en bouton de choix : même mise en page,
@@ -383,9 +384,16 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.0";
+const VERSION = "1.8.2";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.2", d:"2026-11-29", t:"Une fenêtre qui ne saute plus", l:[
+    "Correction : choisir un émoji, le sens, une récurrence ou un interrupteur rejouait l'ouverture de la fenêtre et la ramenait tout en haut. Elle se met maintenant à jour sur place, sans bouger."
+  ]},
+  { v:"1.8.1", d:"2026-11-29", t:"Le raccourci de date allumé", l:[
+    "Dans la fenêtre de saisie, le raccourci qui correspond à la date choisie — aujourd'hui, hier, demain ou dans 7 jours — prend la couleur d'accent. À l'ouverture, c'est donc « aujourd'hui ».",
+    "Il suit aussi une date tapée à la main ; une date hors raccourcis n'en allume aucun."
+  ]},
   { v:"1.8.0", d:"2026-11-29", t:"Portefeuilles et émojis", l:[
     "Le bouton en haut de l'écran, qui affiche toujours le nom du portefeuille en cours, ouvre désormais la liste des portefeuilles : on y passe de l'un à l'autre d'une touche.",
     "On peut créer autant de portefeuilles qu'on veut — vacances, travaux, voiture. Chacun accepte dépenses et revenus, et garde ses entrées, son budget, ses clôtures, son historique et ses récurrences.",
@@ -1210,6 +1218,28 @@ function render(){
   if(window.scrollY !== posPage) window.scrollTo(0, posPage);
 }
 
+/* Une fenêtre déjà ouverte se met à jour sur place : choisir un émoji, un sens
+   ou une récurrence ne doit ni rejouer l'animation d'ouverture ni ramener la
+   fenêtre en haut, comme si elle venait de s'ouvrir. Seule une nouvelle
+   fenêtre (un nouvel objet state.modal) est reconstruite entièrement. */
+function dessinerModal(){
+  const mc = $("#modal");
+  if(!state.modal){ mc.innerHTML = ""; mc._modal = null; return; }
+  const html = vueModal(state.modal);
+  const ancienne = mc.querySelector(".mdl");
+  if(ancienne && mc._modal === state.modal){
+    const pos = ancienne.scrollTop;
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    const neuve = t.content.querySelector(".mdl");
+    ancienne.innerHTML = neuve ? neuve.innerHTML : "";
+    ancienne.scrollTop = pos;
+    return;
+  }
+  mc.innerHTML = html;
+  mc._modal = state.modal;
+}
+
 function dessiner(){
   $("#tabs").innerHTML = TABS.map(t =>
     '<button class="tab ' + (state.tab === t.id ? "on" : "") + '" data-act="tab" data-id="' + t.id + '">' +
@@ -1252,7 +1282,7 @@ function dessiner(){
 
   if(state.periode && !DB.periodes[state.periode]) state.periode = null;
   $("#sheet").innerHTML = state.periode ? vuePeriode(DB.periodes[state.periode]) : "";
-  $("#modal").innerHTML = state.modal ? vueModal(state.modal) : "";
+  dessinerModal();
 
   // Le curseur est rendu une fois tout redessiné, fenêtres comprises : un
   // champ de modale redessiné pendant la frappe (la reprise d'un émoji) doit
@@ -1770,6 +1800,23 @@ function champEmoji(m){
       '<div class="aide">Un autre, depuis le clavier.' +
         (m.emoAuto ? ' Repris de la dernière « ' + esc(m.libelle || "") + ' ».' : "") + '</div></div></div>';
 }
+/* Les raccourcis de date : celui qui correspond à la date du champ s'allume,
+   qu'on l'ait touché ou qu'on ait tapé la même date à la main. Une date hors
+   raccourcis n'en allume aucun. */
+const RACCOURCIS = [[0,"aujourd'hui"],[-1,"hier"],[1,"demain"],[7,"dans 7 j"]];
+function dansJours(n){
+  const d = new Date(todayISO() + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+}
+/* Mis à jour sur place, sans redessiner la fenêtre : le sélecteur de date
+   natif resterait sinon à moitié ouvert sur certains téléphones. */
+function majRaccourcis(){
+  const champ = $("#m-date");
+  if(!champ) return;
+  document.querySelectorAll('.raccourcis [data-act="date-rapide"]').forEach(b =>
+    b.classList.toggle("on", champ.value === dansJours(parseInt(b.dataset.id,10))));
+}
 function boiteBoutons(valider, act){
   return '<div class="btns pied">' +
     '<button class="btn" style="flex:0 0 auto" data-act="fermer-modal">Renoncer</button>' +
@@ -1834,10 +1881,8 @@ function vueModal(m){
       '<div class="champ"><label for="m-date">Date</label>' +
       '<input type="date" id="m-date" value="' + esc(m.date || todayISO()) + '">' +
       '<div class="raccourcis">' +
-        '<button data-act="date-rapide" data-id="0">aujourd\'hui</button>' +
-        '<button data-act="date-rapide" data-id="-1">hier</button>' +
-        '<button data-act="date-rapide" data-id="1">demain</button>' +
-        '<button data-act="date-rapide" data-id="7">dans 7 j</button>' +
+        RACCOURCIS.map(([n,l]) => '<button class="' + ((m.date || todayISO()) === dansJours(n) ? "on" : "") + '" ' +
+          'data-act="date-rapide" data-id="' + n + '">' + l + '</button>').join("") +
       '</div>' +
       (pc ? "" : '<div class="aide">Une entrée datée plus tard reste comptée dans le total, signalée « à venir ».</div>') +
       '</div>' +
@@ -2264,11 +2309,7 @@ document.addEventListener("click", async ev => {
   if(act === "rec"){ capturerModal(); state.modal.rec = id; render(); return; }
   if(act === "date-rapide"){
     const champ = $("#m-date");
-    if(champ){
-      const base = new Date(todayISO() + "T12:00:00");
-      base.setDate(base.getDate() + parseInt(id,10));
-      champ.value = base.getFullYear()+"-"+p2(base.getMonth()+1)+"-"+p2(base.getDate());
-    }
+    if(champ){ champ.value = dansJours(parseInt(id,10)); majRaccourcis(); }
     return;
   }
   if(act === "depense-creer" || act === "depense-enregistrer"){
@@ -2468,6 +2509,7 @@ document.addEventListener("click", async ev => {
 document.addEventListener("input", ev => {
   const t = ev.target;
   const m = state.modal;
+  if(t && t.id === "m-date"){ majRaccourcis(); return; }
   // Un émoji tapé au clavier remplace le choix de la grille.
   if(t && t.id === "m-emo" && m){
     const e = premierSigne(t.value);
@@ -2493,6 +2535,10 @@ document.addEventListener("input", ev => {
   state.limite = 30;
   render();
 });
+
+/* Le sélecteur de date de Safari sur iPhone ne prévient parfois qu'à la
+   fermeture, par « change » et non par « input ». */
+document.addEventListener("change", ev => { if(ev.target && ev.target.id === "m-date") majRaccourcis(); });
 
 /* Entrée valide la modale ouverte : saisir un montant puis appuyer sur Entrée
    doit suffire, sans viser le bouton. */

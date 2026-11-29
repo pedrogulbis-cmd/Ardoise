@@ -410,9 +410,12 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.8";
+const VERSION = "1.8.9";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.8.9", d:"2026-11-29", t:"Badges plus courts", l:[
+    "Sur les lignes, le badge de récurrence dit « mensuel » ou « annuel » au lieu de « tous les mois » et « tous les ans » : le libellé garde la place."
+  ]},
   { v:"1.8.8", d:"2026-11-29", t:"Vérifier les récurrences", l:[
     "Réglages, Maintenance : « Vérifier les récurrences » analyse les données laissées par les versions précédentes et annonce d'avance combien d'anomalies l'attendent.",
     "Quatre cas sont repérés : un jour rogné resté bloqué (le 31 devenu 28 pour toujours), une même récurrence en double dans un mois, un rang impossible sur une série, une annuelle qui reviendrait en double.",
@@ -1089,11 +1092,11 @@ function creerDepense(o){
 }
 function libelleDe(d){ return (d.libelle || "").trim() || (estRevenu(d) ? "Revenu" : "Dépense"); }
 /* Ce qu'affiche le badge d'une récurrence : « 2/3 » pour un paiement en
-   plusieurs fois, « tous les mois » pour un abonnement sans fin. */
+   plusieurs fois, « mensuel » ou « annuel » pour une récurrence sans fin. */
 function libelleRec(r){
   if(!r) return "";
   return r.mode === "fois" ? (r.index || 1) + "/" + (r.total || 1)
-       : r.mode === "annuel" ? "tous les ans" : "tous les mois";
+       : r.mode === "annuel" ? "annuel" : "mensuel";
 }
 
 /* Le mois que la clôture propose : celui où tombe le plus de dépenses, et non

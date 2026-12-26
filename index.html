@@ -410,9 +410,14 @@ html[data-theme="sombre"] .seg button.on{background:var(--texte);color:#0d0d10}
    Un seul fichier, aucune dépendance, stockage local (IndexedDB).
    ============================================================ */
 
-const VERSION = "1.8.9";
+const VERSION = "1.9.0";
 const SCHEMA  = 3;
 const JOURNAL = [
+  { v:"1.9.0", d:"2026-12-26", t:"Un tri par portefeuille", l:[
+    "Chaque portefeuille retient son propre tri : ranger Perso par montant ne change plus l'ordre de Famille. Vaut pour l'accueil, l'historique et l'analyse, chacun gardant le sien.",
+    "Historique : le détail d'un mois clôturé se trie comme l'accueil — récent, ancien, montant décroissant ou croissant. Le choix vaut pour tous les mois du portefeuille.",
+    "Le tri suit le portefeuille dans les sauvegardes. Celui que tu utilisais jusqu'ici est repris partout comme point de départ."
+  ]},
   { v:"1.8.9", d:"2026-11-29", t:"Badges plus courts", l:[
     "Sur les lignes, le badge de récurrence dit « mensuel » ou « annuel » au lieu de « tous les mois » et « tous les ans » : le libellé garde la place."
   ]},
@@ -733,11 +738,11 @@ function svg(n, t, sw){
    ============================================================ */
 const DEFAULTS = {
   version:SCHEMA, depenses:{}, periodes:{},
-  settings:{ theme:"clair", accent:ACCENTS[0][0], espace:"perso", budgets:{},
+  settings:{ theme:"clair", accent:ACCENTS[0][0], espace:"perso", budgets:{}, tris:{},
              portefeuilles:[ { id:"perso", nom:"Perso", revenus:true },
                              { id:"famille", nom:"Famille", revenus:false } ],
-             masque:false, reporterFuturs:true, accTri:"recent", aPortee:"tout",
-             aPeriode:"tout", aTri:"recent", aSens:"tout" },
+             masque:false, reporterFuturs:true, aPortee:"tout",
+             aPeriode:"tout", aSens:"tout" },
   meta:{ cree:Date.now(), modifie:0, exporte:0, vue:null }
 };
 let DB = JSON.parse(JSON.stringify(DEFAULTS));
@@ -836,9 +841,12 @@ function assembler(k){
   const d = JSON.parse(JSON.stringify(DEFAULTS));
   (k.depenses||[]).forEach(x => { d.depenses[x.id] = x; });
   (k.periodes||[]).forEach(x => { d.periodes[x.id] = x; });
-  d.settings = { ...DEFAULTS.settings, ...(k.kv.settings || {}) };
-  d.meta     = { ...DEFAULTS.meta,     ...(k.kv.meta     || {}) };
+  // On part de la copie, pas de DEFAULTS : les tables (budgets, tris) seraient
+  // sinon partagées avec les valeurs d'origine, et « tout effacer » les rendrait.
+  d.settings = { ...d.settings, ...(k.kv.settings || {}) };
+  d.meta     = { ...d.meta,     ...(k.kv.meta     || {}) };
   migrerBudgets(d.settings);
+  migrerTris(d.settings);
   return d;
 }
 /* Avant les portefeuilles, les deux plafonds avaient chacun leur champ. Ils
@@ -851,6 +859,15 @@ function migrerBudgets(s){
   delete s.budget; delete s.budgetFam;
   if(!Array.isArray(s.portefeuilles) || !s.portefeuilles.length)
     s.portefeuilles = JSON.parse(JSON.stringify(DEFAULTS.settings.portefeuilles));
+}
+/* Avant la 1.9, un seul tri valait pour tous les portefeuilles. Chacun en
+   hérite, puis suit sa route ; les anciens champs disparaissent. */
+function migrerTris(s){
+  if(!s.tris || typeof s.tris !== "object") s.tris = {};
+  if(s.accTri || s.aTri) s.portefeuilles.forEach(p => {
+    s.tris[p.id] = { acc:s.accTri || "recent", ana:s.aTri || "recent", ...s.tris[p.id] };
+  });
+  delete s.accTri; delete s.aTri;
 }
 /* Fusion d'une sauvegarde, jamais destructive : rien n'est écrasé, seules les
    entrées absentes sont ajoutées. Les identifiants font foi. */
@@ -873,6 +890,7 @@ function fusionnerSauvegarde(x){
   // ramène alors un portefeuille supprimé que s'il apporte des entrées.
   const explicite = Array.isArray(s.portefeuilles);
   migrerBudgets(s);
+  migrerTris(s);
   // Les portefeuilles inconnus d'ici arrivent avec leur nom et leur budget ;
   // ceux qui existent déjà gardent les leurs.
   s.portefeuilles.forEach(p => {
@@ -887,6 +905,8 @@ function fusionnerSauvegarde(x){
     const id = ardoiseDe(e);
     if(!portefeuille(id)) DB.settings.portefeuilles.push({ id, nom:"Portefeuille importé", revenus:true });
   });
+  // Comme les budgets : un tri déjà choisi ici l'emporte sur celui du fichier.
+  Object.entries(s.tris).forEach(([k,v]) => { if(v && portefeuille(k) && !DB.settings.tris[k]) DB.settings.tris[k] = v; });
   toutSalir();
   return { nd, np, ou:[...touches].map(nomPortefeuille) };
 }
@@ -938,6 +958,16 @@ const budget = () => DB.settings.budgets[espace()] || 0;
 function fixerBudget(v){
   if(v) DB.settings.budgets[espace()] = v; else delete DB.settings.budgets[espace()];
 }
+/* Chaque portefeuille retient son tri, écran par écran : « acc » pour l'accueil,
+   « clos » pour le détail des mois clôturés, « ana » pour l'analyse. */
+const TRIS = [["recent","Récent"],["ancien","Ancien"],["montant","Montant ↓"],["montantA","Montant ↑"]];
+function triDe(ecran){
+  const m = (DB.settings.tris[espace()] || {})[ecran];
+  return TRIS.some(([k]) => k === m) ? m : "recent";
+}
+function fixerTri(ecran, mode){
+  DB.settings.tris[espace()] = { ...DB.settings.tris[espace()], [ecran]:mode };
+}
 /* Un nom de portefeuille sert d'identité à l'écran : deux pareils ne se
    distingueraient plus dans le sélecteur. */
 function nomPris(nom, sauf){
@@ -957,6 +987,7 @@ function supprimerPortefeuille(id){
   if(i < 0 || portefeuilles().length < 2) return null;
   const paq = {
     portefeuille:{ ...portefeuilles()[i] }, rang:i, budget:DB.settings.budgets[id] || 0,
+    tri:DB.settings.tris[id] || null,
     depenses:toutesDepenses().filter(d => ardoiseDe(d) === id).map(d => JSON.parse(JSON.stringify(d))),
     periodes:toutesPeriodes().filter(p => ardoiseDe(p) === id).map(p => JSON.parse(JSON.stringify(p)))
   };
@@ -964,6 +995,7 @@ function supprimerPortefeuille(id){
   paq.periodes.forEach(p => supprimerPeriodeDB(p.id));
   portefeuilles().splice(i, 1);
   delete DB.settings.budgets[id];
+  delete DB.settings.tris[id];
   if(DB.settings.espace === id) DB.settings.espace = portefeuilles()[0].id;
   sauver();
   return paq;
@@ -973,9 +1005,6 @@ function supprimerPortefeuille(id){
    récente en premier. */
 function trier(l){
   return l.slice().sort((a,b) => (a.date === b.date ? (b.cree||0) - (a.cree||0) : (a.date < b.date ? 1 : -1)));
-}
-function grouper(l){
-  return grouperTri(l, "recent");
 }
 /* Les tris par montant cassent le regroupement par jour : une liste rangée du
    plus cher au moins cher n'a plus de journées contiguës à coiffer. On la rend
@@ -1362,6 +1391,7 @@ function restaurerPaquet(paq){
   if(paq.portefeuille && !portefeuille(paq.portefeuille.id)){
     portefeuilles().splice(Math.min(paq.rang || 0, portefeuilles().length), 0, paq.portefeuille);
     if(paq.budget) DB.settings.budgets[paq.portefeuille.id] = paq.budget;
+    if(paq.tri) DB.settings.tris[paq.portefeuille.id] = paq.tri;
     sauver();
   }
   (paq.periodes||[]).forEach(p => { DB.periodes[p.id] = p; sauverPeriode(p); });
@@ -1487,6 +1517,25 @@ function dessinerModal(){
   mc._modal = state.modal;
 }
 
+/* Même règle pour la fiche d'un mois : changer son tri ou corriger une ligne la
+   met à jour sur place, sans rejouer son ouverture. */
+function dessinerFiche(){
+  const c = $("#sheet"), id = state.periode;
+  if(!id){ c.innerHTML = ""; c._periode = null; return; }
+  const html = vuePeriode(DB.periodes[id]);
+  const ancienne = c.querySelector(".sheet");
+  if(ancienne && c._periode === id){
+    const pos = ancienne.scrollTop;
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    ancienne.innerHTML = t.content.firstElementChild.innerHTML;
+    ancienne.scrollTop = pos;
+    return;
+  }
+  c.innerHTML = html;
+  c._periode = id;
+}
+
 function dessiner(){
   $("#tabs").innerHTML = TABS.map(t =>
     '<button class="tab ' + (state.tab === t.id ? "on" : "") + '" data-act="tab" data-id="' + t.id + '">' +
@@ -1528,7 +1577,7 @@ function dessiner(){
   else                             v.innerHTML = vueReglages();
 
   if(state.periode && !DB.periodes[state.periode]) state.periode = null;
-  $("#sheet").innerHTML = state.periode ? vuePeriode(DB.periodes[state.periode]) : "";
+  dessinerFiche();
   dessinerModal();
   ajusterNote();
 
@@ -1628,7 +1677,12 @@ function blocBudget(tot, b, compact){
     (masque() ? "" : '<i class="' + e + '" style="width:' + pc + '%"></i>') + '</div></div>';
 }
 
-const TRIS_ACC = [["recent","Récent"],["ancien","Ancien"],["montant","Montant ↓"],["montantA","Montant ↑"]];
+/* La rangée de tri, la même sur l'accueil et dans un mois clôturé. */
+function chipsTri(mode, act){
+  return '<div class="chips" style="margin-bottom:2px">' +
+    TRIS.map(([k,l]) => '<button class="chip ' + (mode === k ? "on" : "") + '" ' +
+      'data-act="' + act + '" data-id="' + k + '">' + l + '</button>').join("") + '</div>';
+}
 
 function vueAccueil(){
   const list = enCours();
@@ -1637,7 +1691,7 @@ function vueAccueil(){
   const b = budget();
   const fut = futures(list);
   const totFut = sommeDep(fut);
-  const mode = DB.settings.accTri || "recent";
+  const mode = triDe("acc");
   const solde = tot - rev;
   const fam = !accepteRevenus();
 
@@ -1672,9 +1726,7 @@ function vueAccueil(){
       '</div></div>';
   }
 
-  h += '<div class="chips" style="margin-bottom:2px">' +
-    TRIS_ACC.map(([k,l]) => '<button class="chip ' + (mode === k ? "on" : "") + '" ' +
-      'data-act="acc-tri" data-id="' + k + '">' + l + '</button>').join("") + '</div>';
+  h += chipsTri(mode, "acc-tri");
 
   h += '<div class="ops">';
   if(mode === "recent" || mode === "ancien"){
@@ -1699,7 +1751,6 @@ function vueAccueil(){
    ============================================================ */
 const PORTEES  = [["tout","Tout"],["cours","En cours"],["clos","Clôturé"]];
 const PERIODES = [["tout","Tout"],["30j","30 j"],["3m","3 mois"],["12m","12 mois"],["annee","Cette année"]];
-const TRIS     = [["recent","Récent"],["ancien","Ancien"],["montant","Montant ↓"],["montantA","Montant ↑"]];
 const SENS     = [["tout","Tout"],["dep","Dépenses"],["rev","Revenus"]];
 
 function rangeeChips(lbl, liste, courant, act){
@@ -1756,7 +1807,7 @@ function vueAnalyse(){
     (fam ? "" : rangeeChips("Sens", SENS, sens, "a-sens")) +
     rangeeChips("Portée", PORTEES, s.aPortee, "a-portee") +
     rangeeChips("Période", PERIODES, s.aPeriode, "a-periode") +
-    rangeeChips("Tri", TRIS, s.aTri, "a-tri") + '</div>';
+    rangeeChips("Tri", TRIS, triDe("ana"), "a-tri") + '</div>';
 
   const mois = parMois(base, net);
   const totBase = mois.reduce((x,g) => x + g.total, 0);
@@ -1833,7 +1884,7 @@ function vueAnalyse(){
   }
 
   // Le détail, en dernier
-  const l = trierAnalyse(res, s.aTri);
+  const l = trierAnalyse(res, triDe("ana"));
   const vus = l.slice(0, state.limite);
   h += '<div class="sect"><h2>Détail</h2><div class="sp"></div>' +
     '<span class="cnt">' + vus.length + " sur " + l.length + '</span></div><div class="ops">';
@@ -1996,25 +2047,34 @@ function vuePeriode(p){
     '<span>du ' + esc(frDate(p.debut, true)) + ' au ' + esc(frDate(p.fin, true)) + '</span>' +
     '<span>clôturé le ' + esc(quand(p.cloture)) + '</span></div></section>';
 
-  h += '<div class="sect"><h2>Détail</h2></div><div class="ops">';
-  grouper(list).forEach(g => {
-    const gd = sommeDep(g.items), gr = sommeRev(g.items);
-    h += '<div class="jour"><span>' + esc(frDate(g.date, true)) + '</span><span class="sp"></span>' +
-      (gd ? '<span>' + esc(fmt(gd)) + '</span>' : "") +
-      (gr ? '<span class="c-ok">+' + esc(fmt(gr)) + '</span>' : "") + '</div>';
-    g.items.forEach(d => {
-      const rv = estRevenu(d);
-      const note = (d.note || "").trim();
-      // Une ligne d'un mois clôturé se touche comme sur l'accueil : l'erreur de
-      // saisie découverte après la clôture se corrige sans rouvrir le mois.
-      h += '<button class="op" data-act="modifier-depense" data-id="' + d.id + '">' +
-        icoLigne(d, false) +
-        '<span class="op-mid"><span class="op-lib">' + esc(libelleDe(d)) +
-          (d.rec ? '<span class="badge rec">' + esc(libelleRec(d.rec)) + '</span>' : "") + '</span>' +
-        (note ? '<span class="op-note">' + esc(note) + '</span>' : "") + '</span>' +
-        '<span class="op-mt' + (rv ? " rev" : "") + '">' + (rv ? "+" : "−") + fmt(d.montant) + '</span></button>';
+  const mode = triDe("clos");
+  // Une ligne d'un mois clôturé se touche comme sur l'accueil : l'erreur de
+  // saisie découverte après la clôture se corrige sans rouvrir le mois. Rangée
+  // par montant, elle porte sa date, que plus aucun en-tête de jour ne donne.
+  const ligne = (d, datee) => {
+    const rv = estRevenu(d);
+    const note = (d.note || "").trim();
+    return '<button class="op" data-act="modifier-depense" data-id="' + d.id + '">' +
+      icoLigne(d, false) +
+      '<span class="op-mid"><span class="op-lib">' + esc(libelleDe(d)) +
+        (d.rec ? '<span class="badge rec">' + esc(libelleRec(d.rec)) + '</span>' : "") + '</span>' +
+      (datee ? '<span class="op-met">' + esc(frDate(d.date, true)) + '</span>' : "") +
+      (note ? '<span class="op-note">' + esc(note) + '</span>' : "") + '</span>' +
+      '<span class="op-mt' + (rv ? " rev" : "") + '">' + (rv ? "+" : "−") + fmt(d.montant) + '</span></button>';
+  };
+
+  h += '<div class="sect"><h2>Détail</h2></div>' + (list.length ? chipsTri(mode, "clos-tri") : "") + '<div class="ops">';
+  if(mode === "recent" || mode === "ancien"){
+    grouperTri(list, mode).forEach(g => {
+      const gd = sommeDep(g.items), gr = sommeRev(g.items);
+      h += '<div class="jour"><span>' + esc(frDate(g.date, true)) + '</span><span class="sp"></span>' +
+        (gd ? '<span>' + esc(fmt(gd)) + '</span>' : "") +
+        (gr ? '<span class="c-ok">+' + esc(fmt(gr)) + '</span>' : "") + '</div>';
+      g.items.forEach(d => { h += ligne(d, false); });
     });
-  });
+  }else{
+    trierAnalyse(list, mode).forEach(d => { h += ligne(d, true); });
+  }
   h += '</div>';
 
   h += '<div class="btns" style="margin-top:20px">' +
@@ -2616,14 +2676,15 @@ document.addEventListener("click", async ev => {
     return;
   }
 
-  /* ---- tri de l'accueil ---- */
-  if(act === "acc-tri"){ DB.settings.accTri = id; sauver(true); render(); return; }
+  /* ---- tri de l'accueil et des mois clôturés ---- */
+  if(act === "acc-tri"){ fixerTri("acc", id); sauver(true); render(); return; }
+  if(act === "clos-tri"){ fixerTri("clos", id); sauver(true); render(); return; }
 
   /* ---- analyse ---- */
   if(act === "a-sens"){ DB.settings.aSens = id; state.limite = 30; sauver(true); render(); return; }
   if(act === "a-portee"){ DB.settings.aPortee = id; state.limite = 30; sauver(true); render(); return; }
   if(act === "a-periode"){ DB.settings.aPeriode = id; state.limite = 30; sauver(true); render(); return; }
-  if(act === "a-tri"){ DB.settings.aTri = id; sauver(true); render(); return; }
+  if(act === "a-tri"){ fixerTri("ana", id); sauver(true); render(); return; }
   if(act === "raz-recherche"){ state.q = ""; state.limite = 30; state.groupes = false; render(); return; }
   if(act === "chercher-libelle"){
     // Une deuxième touche sur la ligne déjà cherchée relâche le filtre.
@@ -2962,6 +3023,7 @@ function contenuSauvegarde(portee){
   if(p !== "tout"){
     reglages.portefeuilles = reglages.portefeuilles.filter(x => x.id === p);
     reglages.budgets = reglages.budgets[p] ? { [p]:reglages.budgets[p] } : {};
+    reglages.tris = reglages.tris[p] ? { [p]:reglages.tris[p] } : {};
   }
   return JSON.stringify({ app:"ardoise", appVersion:VERSION, schema:SCHEMA, portee:p,
     depenses:filtrerPortee(DB.depenses, p), periodes:filtrerPortee(DB.periodes, p),
